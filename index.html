@@ -73,6 +73,7 @@
   #langPanel { position:absolute; top:calc(100% + 4px); left:0; width:340px; max-height:calc(100vh - 80px); display:flex; flex-direction:column; background:#fff; border:1px solid var(--line); border-radius:4px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
   #langPanel[hidden] { display:none; }
   #langFind { flex:none; margin:8px; }
+  #langSort { flex:none; margin:0 8px 8px; padding:4px; font:inherit; font-size:13px; }
   #langList { overflow:auto; overscroll-behavior:contain; min-height:60px; }
   .lgroup { padding:5px 10px; background:var(--soft); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
   #langList .lrow { display:block; width:100%; padding:5px 10px 7px; border:0; border-bottom:1px solid #eaecf0; border-radius:0; background:#fff; font-weight:400; text-align:left; line-height:1.4; }
@@ -254,6 +255,11 @@
     <button type="button" id="lang" title="Vikipedijos kalba" aria-haspopup="true" aria-expanded="false">Kalba ▾</button>
     <div id="langPanel" hidden>
       <input type="search" id="langFind" placeholder="Ieškoti kalbos…" autocomplete="off">
+      <select id="langSort" title="Kaip rikiuoti kalbas">
+        <option value="name">Rikiuoti: pagal pavadinimą</option>
+        <option value="desc">Rikiuoti: daugiausia straipsnių viršuje</option>
+        <option value="asc">Rikiuoti: mažiausiai straipsnių viršuje</option>
+      </select>
       <div class="sub" id="langNote"></div>
       <div id="langList"></div>
     </div>
@@ -1021,15 +1027,19 @@
     var ready = langList().filter(function (x) { return S.exact[x[0]]; }).length;
     $("langNote").textContent = (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
       " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
-    var sig = find + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return played(l[0]) || ""; }).join(",");
+    var sort = S.langSort || "name";
+    var sig = find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return played(l[0]) || ""; }).join(",");
     if (sig === langSig) return;
     langSig = sig;
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
     var box = $("langList"), top = box.scrollTop; box.textContent = "";
     var byName = function (a, b) { return a[2].localeCompare(b[2], "lt"); };
+    if (sort !== "name") byName = (function (name) {       // pagal straipsnių skaičių; nežinomas skaičius – visada gale
+      return function (a, b) { var x = cnt(a[0]), y = cnt(b[0]); if (!x !== !y) return x ? -1 : 1; return (sort === "desc" ? y - x : x - y) || name(a, b); };
+    })(byName);
     var done = list.filter(function (l) { return isFull(l[0]); }), open = list.filter(function (l) { return !isFull(l[0]); });       // užbaigtos – pačioje apačioje
     var fresh = open.filter(function (l) { return !played(l[0]); });
-    [["Jau žaistos", open.filter(function (l) { return played(l[0]); }).sort(function (a, b) { return played(b[0]) - played(a[0]) || byName(a, b); })],
+    [["Jau žaistos", open.filter(function (l) { return played(l[0]); }).sort(function (a, b) { return sort === "name" ? played(b[0]) - played(a[0]) || byName(a, b) : byName(a, b); })],
      [(find ? "Rasta" : "Visos kalbos") + " (" + fresh.length + ")", fresh.sort(byName)],
      ["Užbaigtos (" + done.length + ")", done.sort(byName)]].forEach(function (g) {
       if (!g[1].length) return;
@@ -1557,6 +1567,8 @@
   buildLangs(); $("article").dir = langDir(S.lang);
   $("lang").onclick = function () { openLangs($("langPanel").hidden); };
   $("langFind").oninput = function () { buildLangs(); $("langList").scrollTop = 0; };
+  $("langSort").value = S.langSort || "name";
+  $("langSort").onchange = function () { S.langSort = this.value; save(); buildLangs(); $("langList").scrollTop = 0; };
   $("langFind").onkeydown = function (e) { if (e.key === "Enter") { var first = $("langList").querySelector(".lrow"); if (first) chooseLang(first.dataset.code); } };
   function openSettings(open) { $("setPanel").hidden = !open; $("gear").setAttribute("aria-expanded", open); }
   $("gear").onclick = function () { openSettings($("setPanel").hidden); };
