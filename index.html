@@ -112,7 +112,10 @@
   #orderSet legend, #foldSet legend, #fileBox h5 { padding:0; margin:0 0 8px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
   #orderSet label, #foldSet label { display:flex; align-items:center; gap:8px; cursor:pointer; }
   #now { min-width:90px; flex:0 1 300px; line-height:1.3; }
-  #now small { display:block; font-size:11px; color:var(--mute); }
+  #now small { display:block; font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #nowLeft { display:none; }               /* likusių straipsnių skaičius – tik telefone (kompiuteryje jis rodomas dešinėje viršuje) */
+  /* laikant nuspaudus pelę ar pirštą trintukai trina dvigubai greičiau */
+  #boost { position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:20; padding:3px 12px; border-radius:12px; background:#f59e0b; color:#fff; font-weight:700; font-size:13px; pointer-events:none; box-shadow:0 2px 8px rgba(0,0,0,.2); }
   #now b { display:block; font:400 20px/1.3 "Linux Libertine", Georgia, "Times New Roman", serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #title { font:400 30px/1.25 "Linux Libertine", Georgia, "Times New Roman", serif; border-bottom:1px solid var(--line); margin:0 0 4px; padding-bottom:4px; }
   .from { font-size:12px; color:var(--mute); margin-bottom:12px; }
@@ -211,6 +214,8 @@
     .brand, .head-stats { display:none; }
     #now { order:1; flex:1 1 0; min-width:0; }
     #now b { font-size:17px; }
+    #nowLeft { display:inline; }
+    #boost { top:auto; bottom:90px; }
     #setBox { order:2; margin-left:auto; position:static; }
     header .search { order:3; flex:1 1 100%; min-width:0; max-width:none; }
     #langBox { order:4; flex:1 1 0; position:static; }
@@ -239,7 +244,7 @@
 <body>
 <header>
   <div class="brand">Wiki trintukas<small>bandomoji versija · tikri straipsniai</small></div>
-  <div id="now"><small id="nowLabel">Dabar trinama</small><b id="nowTitle">–</b></div>
+  <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
     <datalist id="hits"></datalist>
@@ -265,12 +270,6 @@
         <label><input type="radio" name="order" value="bottom"> ⬆ Iš apačios į viršų</label>
         <label><input type="radio" name="order" value="random"> 🎲 Atsitiktinai</label>
         <div class="sub">Galioja trintukams. Atsitiktinai: elementas trinamas iki 1 s (nuotrauka – iki 2 s), tada traukiamas naujas; gali iškristi ir tas pats.</div>
-      </fieldset>
-      <fieldset id="clickSet">
-        <legend>Paspaudimas</legend>
-        <label><input type="radio" name="click" value="top"> ⬇ Iš eilės nuo viršaus</label>
-        <label><input type="radio" name="click" value="random"> 🎲 Atsitiktinis elementas</label>
-        <div class="sub">Paspaudimo jėga – kaip visų trintukų su premijomis. Jei jos daugiau nei taikinio gyvybių, perteklius pereina kitam elementui (kitam iš eilės arba kitam atsitiktiniam).</div>
       </fieldset>
       <fieldset id="foldSet">
         <legend>Ištrintos vietos</legend>
@@ -328,6 +327,7 @@
 <div id="hpbar" class="hp" hidden><i></i><span></span></div>
 <div id="wbar" class="hp" hidden><i></i><span></span></div>
 <div id="hframe" hidden></div>
+<div id="boost" hidden>⚡ Greitis ×2</div>
 
 <script>
 (function () {
@@ -417,9 +417,9 @@
   function goneCount() { return Object.keys(S.gone[S.lang] || {}).length; }
   function lv(id) { return S.up[id] || 0; }
   function cost(u) { return Math.ceil(u.base * Math.pow(u.grow, lv(u.id))); }
-  /* paspaudimo jėga – tokia pati kaip visų trintukų per sekundę (premijos taikomos smūgiui pagal taikinį, kaip ir trintukams); be trintukų – 1 */
-  function perClick() { return Math.max(1, perSec()); }
   function perSec() { return 100 * lv("worker"); }       // vienas trintuko lygis – 100 gyvybių per sekundę
+  if (!S.up) S.up = {};
+  if (!lv("worker")) S.up.worker = 1;                     // pirmas trintukas – nemokamai (žaidimo pradžioje)
   function fmt(n) {
     if (n < 100000) return Math.floor(n).toLocaleString("lt-LT");
     if (n < 1e6) return (n / 1e3).toFixed(1) + " tūkst.";
@@ -695,26 +695,6 @@
     return { done: done, rest: rest };
   }
 
-  /* pirmas neištrintas elementas nuo viršaus (paspaudimo režimas „iš eilės“) */
-  function topTarget() {
-    while (pos < items.length && items[pos].hp <= 0) pos++;
-    return items[pos] || null;
-  }
-  /* paspaudimas muša taikinius pagal nustatymą S.click: iš eilės nuo viršaus arba atsitiktinius. Jei smūgis stipresnis už taikinio gyvybes,
-     perteklius pereina kitam taikiniui, kol išnaudojama visa jėga arba nebelieka taikinių. Premijos skaičiuojamos kiekvienam taikiniui atskirai, kaip ir trintukams.
-     Grąžina, kiek gyvybių ištrinta (done) ir kiek jėgos liko, nes jos neužteko nė vienai gyvybei (rest). */
-  function eraseClick(work) {
-    var done = 0, rest = 0, it, pick = S.click === "top" ? topTarget : pickRandom;
-    while ((it = pick())) {
-      var m = speedOf(it), k = Math.floor(work * m + 1e-9);
-      if (k < 1) { rest = Math.max(0, work); break; }
-      var d = strike(it.i, k);
-      done += d; work -= d / m;
-    }
-    gain(done);
-    return { done: done, rest: rest };
-  }
-
   /* gyvybių juostos: ties žodžiu, ant kurio užvesta pelė, ir ties darbininkų taikiniu */
   var hover = null, mouseX = 0, mouseY = 0;
   /* byMouse: tai taikinys po pele. Nuotraukos ir rėmeliai gali būti didesni už ekraną, todėl jų juosta rodoma ties pele;
@@ -870,6 +850,10 @@
   function randomArticle() {
     if (loading) return;
     clearTimeout(retryTimer);
+    if (isFull(S.lang)) {                          // pagal tikslų skaičių neliko nė vieno: maža kalba dar patikrinama pagal sąrašą, didelė – iškart pabaiga
+      if (S.exact[S.lang].n <= SMALL) return lastArticles();
+      return showAllGone();
+    }
     queue = queue.filter(function (t) { return !isGone(t); });
     if (queue.length) return load(queue.shift(), true);
     loading = true;
@@ -961,6 +945,8 @@
     $("destroyed").textContent = fmt(S.destroyed);
     $("wikiLeft").textContent = articleCount ? "Liko straipsnių: " + (isExact(l) ? "" : "≈") + Math.max(0, articleCount - goneCount()).toLocaleString("lt-LT") + " · atlikta " + donePct(l) +
       (c && !isExact(l) ? " · tiksliai skaičiuojama, rasta: " + c.n.toLocaleString("lt-LT") : "") : "";
+    var nl = articleCount ? " · liko " + (isExact(l) ? "" : "≈") + Math.max(0, articleCount - goneCount()).toLocaleString("lt-LT") + " str." : "";
+    if ($("nowLeft").textContent !== nl) $("nowLeft").textContent = nl;       // telefone – šalia „Dabar trinama“
     buildLangs();
   }
   function loadCount() {
@@ -1481,19 +1467,23 @@
     var it = itemAt(ev.target);
     return !it || it.box ? imageAt(ev.clientX, ev.clientY) || it : it;
   }
-  /* paspaudimas (bet kur, išskyrus viršų ir dešinį skydelį) visada muša atsitiktinius dar neištrintus straipsnio elementus,
-     nepriklausomai nuo to, kur paspausta ir kokia trintukų tvarka pasirinkta; perteklius pereina kitam atsitiktiniam elementui */
-  document.addEventListener("click", function (ev) {
-    if (!ev.target.closest || ev.target.closest("header, aside, button") || !current || current.done) return;
-    ev.preventDefault();
-    var work = perClick() + clickRest, r;
+  /* paspaudimų nebėra: laikant nuspaudus pelę ar pirštą straipsnyje (ne viršuje ir ne skydelyje) trintukai trina dvigubai greičiau.
+     Telefone pradėjus slinkti puslapį naršyklė laikymą nutraukia (pointercancel). Nuorodos straipsnyje neatsidaro. */
+  var holding = false;
+  function setHold(on) { if (holding === on) return; holding = on; $("boost").hidden = !on; }
+  document.addEventListener("pointerdown", function (ev) {
+    if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, aside, button, input, #hframe, .ended")) return;
+    if (!$("article").contains(ev.target)) return;
     mouseX = ev.clientX; mouseY = ev.clientY;
-    r = eraseClick(work);
-    clickRest = r.rest;       // premijos dalis, nesudaranti visos gyvybės, pereina į kitą paspaudimą
-    pop(ev.clientX, ev.clientY, r.done);
-    showBar(); render();
+    setHold(true);
   });
-  document.addEventListener("mousedown", function (ev) { if (ev.detail > 1 && !ev.target.closest("header, aside")) ev.preventDefault(); });     // greiti paspaudimai nepažymi teksto
+  ["pointerup", "pointercancel", "blur"].forEach(function (e) { window.addEventListener(e, function () { setHold(false); }); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) setHold(false); });
+  document.addEventListener("click", function (ev) {
+    if (ev.target.closest && ev.target.closest("#article a") && !ev.target.closest("button")) ev.preventDefault();
+  });
+  $("article").addEventListener("contextmenu", function (ev) { if (holding) ev.preventDefault(); });      // ilgas paspaudimas telefone neatveria meniu
+  document.addEventListener("mousedown", function (ev) { if (!ev.target.closest("header, aside, input")) ev.preventDefault(); });     // laikymas nepažymi teksto
   $("article").addEventListener("mousemove", function (ev) {
     mouseX = ev.clientX; mouseY = ev.clientY;
     var it = itemUnder(ev);
@@ -1502,19 +1492,11 @@
   });
   $("article").addEventListener("mouseleave", function () { if (hover) hover.el.classList.remove("hov"); hover = null; showBar(); });
   window.addEventListener("scroll", showBar, { passive: true });
-  function pop(x, y, k) {
-    var p = document.createElement("div"); p.textContent = "+" + fmt(k);
-    p.style.cssText = "position:fixed;left:" + x + "px;top:" + (y - 10) + "px;color:var(--red);font-weight:700;pointer-events:none;z-index:9;transition:all .6s ease-out";
-    document.body.appendChild(p);
-    requestAnimationFrame(function () { p.style.top = (y - 50) + "px"; p.style.opacity = 0; });
-    setTimeout(function () { p.remove(); }, 650);
-  }
-
-  var last = Date.now(), acc = 0, clickRest = 0, lastScroll = 0;
+  var last = Date.now(), acc = 0, lastScroll = 0;
   setInterval(function () {
     var now = Date.now(), dt = Math.min(5, (now - last) / 1000); last = now;
     if (current && !current.done) {
-      acc += perSec() * dt;
+      acc += perSec() * (holding ? 2 : 1) * dt;
       acc = eraseNext(acc).rest;
       var w = S.scroll && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
       if (w) {
@@ -1552,11 +1534,6 @@
   [].forEach.call(document.querySelectorAll("#orderSet input"), function (r) {
     r.checked = r.value === S.order;
     r.onchange = function () { S.order = r.value; randomItem = null; save(); showBar(); };
-  });
-  if (!/^(top|random)$/.test(S.click)) S.click = "random";
-  [].forEach.call(document.querySelectorAll("#clickSet input"), function (r) {
-    r.checked = r.value === S.click;
-    r.onchange = function () { S.click = r.value; clickRest = 0; save(); };
   });
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
