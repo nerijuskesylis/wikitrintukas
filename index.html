@@ -901,36 +901,64 @@
     return Math.max(0, ex.n + (off ? off - ex.art : 0));
   }
   function isExact(l) { return !!(S.exact && S.exact[l]); }
-  function countAll(l, official) {
+  /* skaičiuoja du „darbininkai“: main – pasirinkta kalba (greitai), bg – kitos kalbos fone (lėtai, po užklausą kas BG_MS).
+     Kiekvienas skaičiavimas turi savininką (c.own), todėl perėmus kalbą kitam darbininkui senasis daugiau nieko neprideda. */
+  var runs = { main: 0, bg: 0 }, BG_MS = 1500, bgLang = null;
+  function countAll(l, official, slot) {
+    slot = slot || "main";
     var c = S.counting[l];
     if (!c || Date.now() - c.started > 7 * 86400000) c = S.counting[l] = { cont: "", n: 0, art: official, started: Date.now() };
-    var keep = c.n === 0 ? [] : null, run = ++countRun;        // mažos kalbos pavadinimai laikomi atmintyje (paskutiniams straipsniams rasti); tęsiant nutrūkusį – nebe visi
+    var keep = c.n === 0 && slot === "main" ? [] : null, run = ++runs[slot], own = slot + run;        // mažos kalbos pavadinimai laikomi atmintyje (paskutiniams straipsniams rasti); tęsiant nutrūkusį – nebe visi
+    c.own = own;
+    if (slot === "main") countRun = run;
+    function alive() { return run === runs[slot] && S.counting[l] === c && c.own === own && (slot === "main" ? l === S.lang : l !== S.lang); }
     function step() {
-      if (run !== countRun || l !== S.lang) return Promise.resolve(null);          // pakeista kalba: progresas lieka, tęsiama vėliau
+      if (!alive()) return Promise.resolve(null);          // pakeista kalba arba ją perėmė kitas darbininkas: progresas lieka, tęsiama vėliau
       return fetch("https://" + l + ".wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&list=allpages&apnamespace=0&apfilterredir=nonredirects&aplimit=max" + (c.cont ? "&apcontinue=" + encodeURIComponent(c.cont) : ""))
         .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(function (j) {
+          if (!alive()) return null;
           var pg = j.query.allpages;
           c.n += pg.length;
           if (keep) { pg.forEach(function (p) { keep.push(p.title); }); if (keep.length > SMALL) keep = null; }
           if (j.continue) {
             c.cont = j.continue.apcontinue;
             if (c.n % 20000 < 500) save();
-            showStats();
-            return new Promise(function (ok) { setTimeout(ok, 50); }).then(step);
+            if (slot === "main") showStats(); else buildLangs();
+            return new Promise(function (ok) { setTimeout(ok, slot === "main" ? 50 : BG_MS); }).then(step);
           }
           S.exact[l] = { n: c.n, art: c.art, ts: Date.now() };
           delete S.counting[l];
           if (keep) allTitles[l] = keep;
           save(); showStats();
           return keep;
-        }, function (e) {                    // tinklo klaida: bandoma dar kartą po 10 s
-          if (run !== countRun || l !== S.lang) return null;
-          return new Promise(function (ok) { setTimeout(ok, 10000); }).then(step);
+        }, function (e) {                    // tinklo klaida: bandoma dar kartą po 10 s (fone – po 30 s)
+          if (!alive()) return null;
+          return new Promise(function (ok) { setTimeout(ok, slot === "main" ? 10000 : 30000); }).then(step);
         });
     }
     return step();
   }
+  /* ar kalbą reikia (per)skaičiuoti: mažos kas parą, didelės kas savaitę */
+  function needsCount(l) {
+    var ex = S.exact[l];
+    return !ex || Date.now() - ex.ts >= (ex.n <= SMALL ? 1 : 7) * 86400000;
+  }
+  /* foninis skaičiavimas: imama seniausiai atnaujinta kalba (dar nė karto neskaičiuotos – pirmos; tarp jų pirmiau pradėtos, tada mažesnės) */
+  function bgNext() {
+    if (bgLang) return;
+    var cand = langList().map(function (x) { return x[0]; }).filter(function (l) { return l !== S.lang && S.counts[l] && needsCount(l); });
+    if (!cand.length) return;
+    cand.sort(function (a, b) {
+      var ta = S.exact[a] ? S.exact[a].ts : 0, tb = S.exact[b] ? S.exact[b].ts : 0;
+      if (ta !== tb) return ta - tb;
+      var pa = S.counting[a] ? 0 : 1, pb = S.counting[b] ? 0 : 1;
+      return pa - pb || S.counts[a] - S.counts[b];
+    });
+    var l = bgLang = cand[0];
+    countAll(l, S.counts[l], "bg").catch(function () {}).then(function () { bgLang = null; langSig = ""; });
+  }
+  setInterval(bgNext, 5000);
   /* visų straipsnių pavadinimai (tik mažoms kalboms) */
   function listAll(l) {
     if (allTitles[l]) return Promise.resolve(allTitles[l]);
@@ -989,7 +1017,10 @@
     if ($("langPanel").hidden) return;
     var find = $("langFind").value.trim().toLowerCase();
     var when = function (t) { var d = new Date(t), p = function (x) { return (x < 10 ? "0" : "") + x; }; return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); };
-    $("langNote").textContent = S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.";
+    var bc = bgLang && S.counting[bgLang], bn = bgLang && langList().filter(function (x) { return x[0] === bgLang; })[0];
+    var ready = langList().filter(function (x) { return S.exact[x[0]]; }).length;
+    $("langNote").textContent = (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
+      " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
     var sig = find + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return played(l[0]) || ""; }).join(",");
     if (sig === langSig) return;
     langSig = sig;
