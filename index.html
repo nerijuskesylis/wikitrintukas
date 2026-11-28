@@ -1498,13 +1498,12 @@
     var it = itemAt(ev.target);
     return !it || it.box ? imageAt(ev.clientX, ev.clientY) || it : it;
   }
-  /* paspaudimų nebėra: laikant nuspaudus pelę ar pirštą straipsnyje (ne viršuje ir ne skydelyje) trintukai trina dvigubai greičiau.
+  /* paspaudimų nebėra: laikant nuspaudus pelę ar pirštą bet kur lange (ne viršuje ir ne skydelyje) trintukai trina dvigubai greičiau.
      Telefone pradėjus slinkti puslapį naršyklė laikymą nutraukia (pointercancel). Nuorodos straipsnyje neatsidaro. */
   var holding = false;
   function setHold(on) { if (holding === on) return; holding = on; $("boost").hidden = !on; }
   document.addEventListener("pointerdown", function (ev) {
-    if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, aside, button, input, #hframe, .ended")) return;
-    if (!$("article").contains(ev.target)) return;
+    if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, aside, button, input, select, textarea, label")) return;      // bet kur lange, išskyrus viršų, skydelį ir valdiklius
     mouseX = ev.clientX; mouseY = ev.clientY;
     setHold(true);
   });
