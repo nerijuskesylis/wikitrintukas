@@ -115,9 +115,10 @@
   .prow { display:grid; grid-template-columns:30px minmax(0,1fr); gap:0 8px; width:100%; padding:7px 10px; border:0; border-bottom:1px solid #eaecf0; border-radius:0; background:#fff; font-weight:400; text-align:left; line-height:1.35; }
   .prow:hover { background:var(--soft); }
   .prow.cur { background:#eaf3ff; }
-  .prow .ic { grid-row:span 3; font-size:21px; text-align:center; align-self:center; }
+  .prow .ic { grid-row:span 4; font-size:21px; text-align:center; align-self:center; }
   .prow b { font-size:14px; }
   .prow small { font-size:11px; color:var(--mute); }
+  .prow small.ptot { color:#202122; font-weight:600; }
   @media (max-width: 1450px) { .brand small { display:none; } }
   @media (max-width: 1250px) { .head-stats { display:none; } }
   @media (max-width: 1000px) { #orig { display:none; } }
@@ -1592,19 +1593,20 @@
      base – straipsnio gyvybės; pats jis į premiją neįeina. */
   /* viso dabartinio šaltinio (pvz. visų kalbų Vikipedijų): kiek straipsnių sunaikinta ir kiek jų yra.
      Wikimedia projektų dydis žinomas tik gavus visų svetainių lentelę (kitaip 0); Fandom – tik jau aplankytų wiki. */
-  function totals() {
-    var gone = 0, all = 0, p = projOf(S.lang);
+  function totals(p) {
+    var gone = 0, all = 0; p = p || projOf(S.lang);
     Object.keys(S.gone).forEach(function (l) { if (projOf(l) === p) gone += Object.keys(S.gone[l]).length; });
-    if (S.countsTs || p === "fandom") langList().forEach(function (l) { all += cnt(l[0]); });
+    if (S.countsTs || p === "fandom") langList(p).forEach(function (l) { all += cnt(l[0]); });
     return { gone: gone, all: all, share: all ? Math.min(1, gone / all) : 0 };
   }
+  function bigNum(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mln." : n.toLocaleString("lt-LT"); }
   function sharePct(share) { var p = share * 100; return (p >= 1 ? p.toFixed(2) : String(+p.toPrecision(2))).replace(".", ",") + " %"; }
   var totalSig = "";
   function showTotal() {          // perskaičiuojama tik pasikeitus sunaikintų skaičiui, šaltiniui ar svetainių dydžiams
     var sig = [S.lang, S.destroyed, S.countsTs, cnt(S.lang), S.langs && S.langs.ts].join("|");
     if (sig === totalSig) return;
     totalSig = sig;
-    var t = totals(), of = t.all >= 1e6 ? (t.all / 1e6).toFixed(1).replace(".", ",") + " mln." : t.all.toLocaleString("lt-LT");
+    var t = totals(), of = bigNum(t.all);
     $("totalDone").textContent = t.all ? "Bendras užbaigimas: " + sharePct(t.share) + " (" + t.gone.toLocaleString("lt-LT") + " iš " + of + " straipsnių)" : "Bendras užbaigimas: –";
     $("totalDone").title = "Viso šaltinio „" + project(projOf(S.lang)).name + "“ (visų " + (projOf(S.lang) === "fandom" ? "aplankytų wiki" : "kalbų") + ")";
   }
@@ -1990,30 +1992,27 @@
     }).catch(function () { alert("Fandom wiki „" + String(text).trim() + "“ nerasta."); }).then(function () { adding = false; });
   }
   /* ---------- šaltinio pasirinkimas ---------- */
-  function projGone(id) {         // kiek straipsnių sunaikinta visose šio šaltinio svetainėse
-    var n = 0;
-    Object.keys(S.gone).forEach(function (l) { if (projOf(l) === id) n += Object.keys(S.gone[l]).length; });
-    return n;
-  }
   function buildProj() {
     var p = project(projOf(S.lang)), label = p.icon + " " + p.name + " ▾";
     if ($("proj").textContent !== label) $("proj").textContent = label;
     if ($("projPanel").hidden) return;
     var box = $("projList"); box.textContent = "";
     PROJECTS.forEach(function (x) {
-      var row = document.createElement("button"), sites = langList(x.id).length, g = projGone(x.id), here = x.id === "fandom" ? null : siteEntry(keyOf(x.id, langCode(S.lang)));
+      var row = document.createElement("button"), sites = langList(x.id).length, t = totals(x.id), here = x.id === "fandom" ? null : siteEntry(keyOf(x.id, langCode(S.lang)));
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
       row.type = "button"; row.className = "prow" + (x.id === p.id ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
       el("small", (x.id === "fandom" ? sites + " wiki" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
-        (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")) + (g ? " · sunaikinta " + g.toLocaleString("lt-LT") : ""));
+        (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
+      el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
+        (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
       row.onclick = function () { chooseProj(x.id); };
       box.appendChild(row);
     });
   }
   function openProj(open) {
     $("projPanel").hidden = !open; $("proj").setAttribute("aria-expanded", open);
-    if (open) { buildProj(); $("projPanel").scrollTop = 0; fetchLangs(); }
+    if (open) { buildProj(); $("projPanel").scrollTop = 0; fetchLangs(); fetchCounts(); }
   }
   /* pereinant į kitą šaltinį atveriama ten paskutinė naudota svetainė, kitaip ta pati kalba, kitaip anglų, kitaip pirmoji; tęsiamas paskutinis jos straipsnis */
   function chooseProj(id) {
@@ -2046,7 +2045,7 @@
     countsBusy = true;
     fetchTable("").then(function (now) {
       Object.keys(now.counts).forEach(function (l) { if (!(l === S.lang && S.counts[l])) S.counts[l] = now.counts[l]; });
-      S.countsTs = Date.now(); S.countsV = 2; save(); showStats();
+      S.countsTs = Date.now(); S.countsV = 2; save(); showStats(); buildProj();
       return fetchTable(new Date(now.time - 23 * 3600000).toISOString().slice(0, 19) + "Z").then(function (before) {     // paskutinė versija, senesnė nei 23 val.
         var growth = {};
         Object.keys(now.counts).forEach(function (l) { if (before.counts[l] && now.counts[l] !== before.counts[l]) growth[l] = now.counts[l] - before.counts[l]; });
