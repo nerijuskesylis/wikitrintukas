@@ -187,7 +187,7 @@
   .attr a { color:var(--link); }
 
   /* žaidimo skydelis */
-  aside { align-self:start; position:sticky; top:62px; max-height:calc(100vh - 70px); overflow:auto; padding-top:14px; }
+  #side { align-self:start; position:sticky; top:62px; max-height:calc(100vh - 70px); overflow:auto; padding-top:14px; }
   .box { border:1px solid var(--line); background:var(--soft); border-radius:2px; padding:12px; margin-bottom:12px; }
   .money { font:700 30px/1.1 "Segoe UI", sans-serif; font-variant-numeric:tabular-nums; }
   .sub { font-size:12px; color:var(--mute); }
@@ -259,17 +259,17 @@
     .wscroll { overflow-x:auto; clear:both; }                  /* plati lentelė slenka pati, o ne visas straipsnis */
     #body .infobox, #body .portable-infobox, #body figure, #body figure.mw-halign-left, #body .thumb.tright, #body .thumb.tleft, #body .tright, #body .tleft { float:none; margin:0 auto 12px; }
     #body table, #body div[style*="float: right"], #body div[style*="float:right"] { float:none !important; }      /* Vikipedija dalį jų padeda į šoną savo stiliumi */
-    aside { position:fixed; z-index:9; left:0; right:0; top:auto; bottom:0; max-height:75vh; max-height:75dvh; overflow:auto; overscroll-behavior:contain; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--line); box-shadow:0 -4px 16px rgba(0,0,0,.15); }
-    aside .box { padding:8px 10px; margin-bottom:8px; }
+    #side { position:fixed; z-index:9; left:0; right:0; top:auto; bottom:0; max-height:75vh; max-height:75dvh; overflow:auto; overscroll-behavior:contain; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--line); box-shadow:0 -4px 16px rgba(0,0,0,.15); }
+    #side .box { padding:8px 10px; margin-bottom:8px; }
     #more { display:block; width:100%; margin-bottom:8px; }
     /* suskleista juosta: taškai, trintuko pirkimas ir mygtukas „daugiau“ */
-    aside:not(.open) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:center; }
-    aside:not(.open) .box { margin:0; }
-    aside:not(.open) .box:not(#moneyBox):not(#shopBox), aside:not(.open) #moneyBox > :not(#money), aside:not(.open) #shopBox h5, aside:not(.open) .up small { display:none; }
-    aside:not(.open) #moneyBox, aside:not(.open) #shopBox { border:0; background:transparent; padding:0; }
-    aside:not(.open) .money { font-size:19px; }
-    aside:not(.open) .up { grid-template-columns:auto minmax(0,1fr) auto; padding:0; }
-    aside:not(.open) #more { order:3; width:auto; margin:0; }
+    #side:not(.open) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:center; }
+    #side:not(.open) .box { margin:0; }
+    #side:not(.open) .box:not(#moneyBox):not(#shopBox), #side:not(.open) #moneyBox > :not(#money), #side:not(.open) #shopBox h5, #side:not(.open) .up small { display:none; }
+    #side:not(.open) #moneyBox, #side:not(.open) #shopBox { border:0; background:transparent; padding:0; }
+    #side:not(.open) .money { font-size:19px; }
+    #side:not(.open) .up { grid-template-columns:auto minmax(0,1fr) auto; padding:0; }
+    #side:not(.open) #more { order:3; width:auto; margin:0; }
   }
 </style>
 </head>
@@ -2652,7 +2652,7 @@
   var holding = false;
   function setHold(on) { if (holding === on) return; holding = on; $("boost").hidden = !on; }
   document.addEventListener("pointerdown", function (ev) {
-    if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, aside, button, input, select, textarea, label")) return;      // bet kur lange, išskyrus viršų, skydelį ir valdiklius
+    if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, #side, button, input, select, textarea, label")) return;      // bet kur lange, išskyrus viršų, skydelį ir valdiklius
     mouseX = ev.clientX; mouseY = ev.clientY;
     setHold(true);
   });
@@ -2662,7 +2662,7 @@
     if (ev.target.closest && ev.target.closest("#article a") && !ev.target.closest("button")) ev.preventDefault();
   });
   $("article").addEventListener("contextmenu", function (ev) { if (holding) ev.preventDefault(); });      // ilgas paspaudimas telefone neatveria meniu
-  document.addEventListener("mousedown", function (ev) { if (!ev.target.closest("header, aside, input")) ev.preventDefault(); });     // laikymas nepažymi teksto
+  document.addEventListener("mousedown", function (ev) { if (!ev.target.closest("header, #side, input")) ev.preventDefault(); });     // laikymas nepažymi teksto
   $("article").addEventListener("mousemove", function (ev) {
     mouseX = ev.clientX; mouseY = ev.clientY;
     var it = itemUnder(ev);
@@ -2733,7 +2733,7 @@
     PANELS.forEach(function (p) {
       if ($(p[0]).hidden || !e.target.isConnected || e.target.closest(p[1])) return;
       p[2](false);
-      if (!e.target.closest("header, aside")) e.stopPropagation();
+      if (!e.target.closest("header, #side")) e.stopPropagation();
     });
   }, true);
   var st, hitIds = {};
