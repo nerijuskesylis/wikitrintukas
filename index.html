@@ -99,6 +99,25 @@
   #langList .lrow.full .linfo { color:#fff; }
   #langList .lrow.full .lbar { background:rgba(255,255,255,.35); }
   #langList .lrow.full .lbar i { background:#fff; }
+  #langList .lrow.ladd { color:var(--link); font-weight:600; }
+  /* šaltinio pasirinkimas: Vikipedija, Vikišaltiniai, Fandom… */
+  #projBox { position:relative; min-width:120px; flex:0 0 auto; }
+  #langBox { min-width:140px; }
+  @media (max-width: 1250px) { header .search { min-width:180px; } }
+  @media (max-width: 1150px) { #rnd .lbl { display:none; } }
+  @media (max-width: 1100px) { .brand { display:none; } }
+  #lang { white-space:nowrap; }
+  .head-stats { min-width:0; overflow:hidden; }
+  .head-stats div { overflow:hidden; text-overflow:ellipsis; }
+  #proj { width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; background:#fff; }
+  #projPanel { position:absolute; top:calc(100% + 4px); left:0; width:340px; max-height:calc(100vh - 80px); overflow:auto; overscroll-behavior:contain; background:#fff; border:1px solid var(--line); border-radius:4px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  #projPanel[hidden] { display:none; }
+  .prow { display:grid; grid-template-columns:30px minmax(0,1fr); gap:0 8px; width:100%; padding:7px 10px; border:0; border-bottom:1px solid #eaecf0; border-radius:0; background:#fff; font-weight:400; text-align:left; line-height:1.35; }
+  .prow:hover { background:var(--soft); }
+  .prow.cur { background:#eaf3ff; }
+  .prow .ic { grid-row:span 3; font-size:21px; text-align:center; align-self:center; }
+  .prow b { font-size:14px; }
+  .prow small { font-size:11px; color:var(--mute); }
   @media (max-width: 1450px) { .brand small { display:none; } }
   @media (max-width: 1250px) { .head-stats { display:none; } }
   @media (max-width: 1000px) { #orig { display:none; } }
@@ -135,6 +154,16 @@
   #body .infobox th, #body .infobox td { padding:3px 6px; vertical-align:top; text-align:left; }
   #body .infobox caption { font-weight:700; font-size:15px; padding:4px; }
   #body .infobox .infobox-above, #body .infobox .infobox-header, #body .infobox .infobox-image { text-align:center; }
+  /* Fandom informacinė lentelė */
+  #body .portable-infobox { float:right; clear:right; width:270px; margin:0 0 14px 20px; padding:4px; border:1px solid var(--line); background:var(--soft); font-size:13px; line-height:1.45; }
+  #body .portable-infobox figure { float:none; display:block; margin:0 0 4px; padding:0; border:0; background:none; }
+  #body .portable-infobox h2, #body .portable-infobox h3 { border:0; font-family:inherit; line-height:1.35; }
+  #body .portable-infobox .pi-title { margin:2px 0 6px; font-size:16px; font-weight:700; text-align:center; }
+  #body .portable-infobox .pi-header { margin:6px 0 2px; padding:2px 4px; background:#eaecf0; font-size:13px; font-weight:700; text-align:center; }
+  #body .portable-infobox .pi-image, #body .portable-infobox .pi-caption { text-align:center; font-size:12px; }
+  #body .portable-infobox .pi-data { display:flex; gap:8px; padding:3px 4px; border-top:1px solid #eaecf0; }
+  #body .portable-infobox .pi-data-label { flex:0 0 38%; margin:0; font-size:13px; font-weight:700; }
+  #body .portable-infobox .pi-data-value { flex:1; min-width:0; }
   #body .wikitable { margin:12px 0; background:var(--soft); font-size:13px; }
   #body .wikitable th, #body .wikitable td { border:1px solid var(--line); padding:4px 8px; }
   #body .wikitable th { background:#eaecf0; }
@@ -219,14 +248,15 @@
     #boost { top:auto; bottom:90px; }
     #setBox { order:2; margin-left:auto; position:static; }
     header .search { order:3; flex:1 1 100%; min-width:0; max-width:none; }
-    #langBox { order:4; flex:1 1 0; position:static; }
+    #projBox, #langBox { order:4; flex:1 1 0; min-width:0; position:static; }
     #rnd { order:5; }
-    #langPanel, #setPanel { left:8px; right:8px; width:auto; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); }
+    #rnd .lbl { display:none; }          /* telefone tik 🎲, kad šaltinis, kalba ir mygtukas tilptų vienoje eilutėje */
+    #projPanel, #langPanel, #setPanel { left:8px; right:8px; width:auto; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); }
     input[type=search], #ghForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
     .layout { display:block; padding:0 12px 130px; }
     #article { overflow-x:auto; }
     .wscroll { overflow-x:auto; clear:both; }                  /* plati lentelė slenka pati, o ne visas straipsnis */
-    #body .infobox, #body figure, #body figure.mw-halign-left, #body .thumb.tright, #body .thumb.tleft, #body .tright, #body .tleft { float:none; margin:0 auto 12px; }
+    #body .infobox, #body .portable-infobox, #body figure, #body figure.mw-halign-left, #body .thumb.tright, #body .thumb.tleft, #body .tright, #body .tleft { float:none; margin:0 auto 12px; }
     #body table, #body div[style*="float: right"], #body div[style*="float:right"] { float:none !important; }      /* Vikipedija dalį jų padeda į šoną savo stiliumi */
     aside { position:fixed; z-index:9; left:0; right:0; top:auto; bottom:0; max-height:75vh; max-height:75dvh; overflow:auto; overscroll-behavior:contain; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--line); box-shadow:0 -4px 16px rgba(0,0,0,.15); }
     aside .box { padding:8px 10px; margin-bottom:8px; }
@@ -251,8 +281,12 @@
     <datalist id="hits"></datalist>
     <button type="submit">Atverti</button>
   </form>
+  <div id="projBox">
+    <button type="button" id="proj" title="Ką trinti: Vikipediją, Vikišaltinius, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Vikipedija ▾</button>
+    <div id="projPanel" hidden><div id="projList"></div></div>
+  </div>
   <div id="langBox">
-    <button type="button" id="lang" title="Vikipedijos kalba" aria-haspopup="true" aria-expanded="false">Kalba ▾</button>
+    <button type="button" id="lang" title="Kalba" aria-haspopup="true" aria-expanded="false">Kalba ▾</button>
     <div id="langPanel" hidden>
       <input type="search" id="langFind" placeholder="Ieškoti kalbos…" autocomplete="off">
       <select id="langSort" title="Kaip rikiuoti kalbas">
@@ -264,8 +298,8 @@
       <div id="langList"></div>
     </div>
   </div>
-  <button id="rnd" class="primary">🎲 Atsitiktinis</button>
-  <button id="orig" disabled title="Atveria tikrą šį straipsnį Vikipedijoje naujame skirtuke">↗ Eiti į originalų straipsnį</button>
+  <button id="rnd" class="primary" title="Atsitiktinis straipsnis">🎲<span class="lbl"> Atsitiktinis</span></button>
+  <button id="orig" disabled title="Atveria tikrą šį straipsnį originalioje svetainėje naujame skirtuke">↗ Eiti į originalų straipsnį</button>
   <div class="head-stats"><div id="wikiLeft">–</div><div>Sunaikinta straipsnių: <b id="destroyed">0</b></div></div>
   <div id="setBox">
     <button type="button" id="gear" title="Nustatymai" aria-label="Nustatymai" aria-haspopup="true" aria-expanded="false">⚙</button>
@@ -397,19 +431,19 @@
     return 3;
   }
   var startedSig = "";
-  function showStarted() {                  // visų kalbų nebaigti straipsniai, naujausi viršuje
+  function showStarted() {                  // visų šaltinių ir kalbų nebaigti straipsniai, naujausi viršuje
     var now = current && !current.done ? norm(current.title) : "", list = [];
     Object.keys(S.prog).forEach(function (l) {
       Object.keys(S.prog[l]).forEach(function (k) { if (l !== S.lang || k !== now) list.push({ lang: l, p: S.prog[l][k] }); });
     });
     list.sort(function (a, b) { return b.p.ts - a.p.ts; });
-    var sig = (S.langs ? S.langs.ts : 0) + "|" + list.map(function (x) { return x.lang + ":" + x.p.t + ":" + x.p.pct.toFixed(1); }).join("|");
+    var sig = (S.langs ? S.langs.ts : 0) + "|" + Object.keys(S.fandoms).length + "|" + list.map(function (x) { return x.lang + ":" + x.p.t + ":" + x.p.pct.toFixed(1); }).join("|");
     if (sig === startedSig) return;
     startedSig = sig; $("startedBox").hidden = !list.length; $("started").textContent = "";
     list.forEach(function (x) {
       var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em"), pc = document.createElement("b");
-      var l = langList().filter(function (y) { return y[0] === x.lang; })[0], name = l ? l[2].charAt(0).toUpperCase() + l[2].slice(1) : x.lang;
-      n.textContent = x.p.t; n.dir = "auto"; lg.textContent = name; pc.textContent = x.p.pct.toFixed(1) + " %"; b.title = "Tęsti: " + x.p.t + " (" + name + ")";
+      var name = project(projOf(x.lang)).icon + " " + siteName(x.lang);
+      n.textContent = x.p.t; n.dir = "auto"; lg.textContent = name; pc.textContent = x.p.pct.toFixed(1) + " %"; b.title = "Tęsti: " + x.p.t + " (" + siteTitle(x.lang) + ")";
       b.appendChild(n); b.appendChild(lg); b.appendChild(pc);
       b.onclick = function () { openDrawer(false); if (x.lang !== S.lang) switchLang(x.lang); load(x.p.t); };
       $("started").appendChild(b);
@@ -433,9 +467,48 @@
     return (n / 1e9).toFixed(2) + " mlrd.";
   }
 
-  /* ---------- Vikipedijos API (tik skaitymas) ---------- */
+  /* ---------- šaltiniai: Wikimedia projektai (tas pats API kaip Vikipedijos) ir Fandom wiki ----------
+     Kiekviena svetainė turi savo raktą, pagal kurį atskirai saugomas visas jos progresas (S.gone, S.prog, S.exact, S.counts…):
+     Vikipedija – vien kalbos kodas („lt“, kaip iki šiol), kiti Wikimedia projektai – „projektas:kalba“ („wikisource:lt“),
+     Fandom – „fandom:vardas“ arba „fandom:vardas/kalba“ („fandom:harrypotter/lt“). S.lang – dabartinės svetainės raktas. */
+  var PROJECTS = [
+    { id: "wikipedia",   icon: "📖", name: "Vikipedija",     desc: "Enciklopedija" },
+    { id: "wikisource",  icon: "📜", name: "Vikišaltiniai",  desc: "Knygos, eilėraščiai, dokumentai" },
+    { id: "wikinews",    icon: "📰", name: "Vikinaujienos",  desc: "Naujienos (projektas uždarytas, archyvas liko)" },
+    { id: "wiktionary",  icon: "🔤", name: "Vikižodynas",    desc: "Žodžių reikšmės, kilmė, vertimai" },
+    { id: "wikiquote",   icon: "💬", name: "Vikicitatos",    desc: "Žymių žmonių citatos" },
+    { id: "wikibooks",   icon: "📚", name: "Vikiknygos",     desc: "Vadovėliai ir mokymo knygos" },
+    { id: "wikivoyage",  icon: "🧳", name: "Vikikelionės",   desc: "Kelionių vadovai" },
+    { id: "wikiversity", icon: "🎓", name: "Vikiversitetas", desc: "Mokymo medžiaga" },
+    { id: "fandom",      icon: "🎮", name: "Fandom",         desc: "Žaidimų, filmų, serialų ir knygų enciklopedijos" }
+  ];
+  var WM = PROJECTS.map(function (p) { return p.id; }).filter(function (id) { return id !== "fandom"; });
+  /* Fandom wiki, kurios rodomos iš karto (kitas galima pridėti kalbų sąraše įrašius pavadinimą) */
+  var FANDOM = [["harrypotter", "Harry Potter Wiki"], ["starwars", "Wookieepedia (Star Wars)"], ["lotr", "The One Wiki to Rule Them All (Žiedų valdovas)"],
+    ["marvel", "Marvel Database"], ["dc", "DC Database"], ["minecraft", "Minecraft Wiki"], ["pokemon", "Pokémon Wiki"], ["gta", "GTA Wiki"],
+    ["fallout", "Fallout Wiki"], ["elderscrolls", "Elder Scrolls"], ["witcher", "Witcher Wiki"], ["gameofthrones", "Wiki of Westeros (Sostų karai)"],
+    ["simpsons", "Simpsons Wiki"], ["spongebob", "Encyclopedia SpongeBobia"], ["naruto", "Narutopedia"], ["onepiece", "One Piece Wiki"],
+    ["dragonball", "Dragon Ball Wiki"], ["leagueoflegends", "League of Legends Wiki"], ["zelda", "Zelda Wiki"], ["sonic", "Sonic Wiki Zone"],
+    ["disney", "Disney Wiki"], ["memory-alpha", "Memory Alpha (Star Trek)"], ["tardis", "Tardis (Doctor Who)"], ["genshin-impact", "Genshin Impact Wiki"],
+    ["roblox", "Roblox Wiki"], ["fortnite", "Fortnite Wiki"], ["residentevil", "Resident Evil Wiki"], ["assassinscreed", "Assassin's Creed Wiki"],
+    ["halo", "Halo Alpha"], ["callofduty", "Call of Duty Wiki"], ["walkingdead", "Walking Dead Wiki"], ["lego", "Brickipedia (LEGO)"]];
+  if (!S.fandoms) S.fandoms = {};       // aplankytos ir pridėtos Fandom wiki: { raktas: { name, lang, dir } }
+  function project(id) { return PROJECTS.filter(function (p) { return p.id === id; })[0] || PROJECTS[0]; }
+  function projOf(key) { var i = key.indexOf(":"); return i < 0 ? "wikipedia" : key.slice(0, i); }
+  function codeOf(key) { var i = key.indexOf(":"); return i < 0 ? key : key.slice(i + 1); }
+  function keyOf(proj, code) { return proj === "wikipedia" ? code : proj + ":" + code; }
+  function siteBase(key) {          // svetainės adresas be galinio „/“ (Fandom kalbos versija – su „/kalba“)
+    var p = projOf(key), c = codeOf(key);
+    if (p === "fandom") { var f = c.split("/"); return "https://" + f[0] + ".fandom.com" + (f[1] ? "/" + f[1] : ""); }
+    return "https://" + c + "." + p + ".org";
+  }
+  function siteHost(key) { return /^https:\/\/[^\/]+/.exec(siteBase(key))[0]; }
+  function apiUrl(key) { return siteBase(key) + (projOf(key) === "fandom" ? "/api.php" : "/w/api.php") + "?format=json&formatversion=2&origin=*"; }
+  function langCode(key) { return projOf(key) === "fandom" ? (S.fandoms[key] || {}).lang || "en" : codeOf(key); }      // tikra teksto kalba (žodžiams ir raidėms skaidyti)
+
+  /* ---------- svetainės API (tik skaitymas) ---------- */
   function api(params) {
-    var u = "https://" + S.lang + ".wikipedia.org/w/api.php?format=json&formatversion=2&origin=*";
+    var u = apiUrl(S.lang);
     for (var k in params) u += "&" + k + "=" + encodeURIComponent(params[k]);
     return fetch(u).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   }
@@ -453,9 +526,11 @@
       });
       if (el.tagName === "IMG") {
         el.removeAttribute("srcset"); el.setAttribute("draggable", "false");
-        var src = el.getAttribute("src") || "";
+        el.setAttribute("referrerpolicy", "no-referrer");        // Fandom nuotraukų iš kitos svetainės (su jos adresu) neduoda
+        var src = el.getAttribute("src") || "", lazy = el.getAttribute("data-src");
+        if (lazy && (!src || /^data:/i.test(src))) { src = lazy; el.setAttribute("src", src); }       // Fandom tikrą paveikslėlį įkelia tik slenkant
         if (src.indexOf("//") === 0) el.setAttribute("src", "https:" + src);
-        else if (src.charAt(0) === "/") el.setAttribute("src", "https://" + S.lang + ".wikipedia.org" + src);
+        else if (src.charAt(0) === "/") el.setAttribute("src", siteHost(S.lang) + src);
       }
       if (el.tagName === "A") el.removeAttribute("href"), el.classList.add("lnk");
       if (el.id === "title" || el.id === "body") el.removeAttribute("id");
@@ -753,21 +828,23 @@
   /* premija už sunaikintą straipsnį (visi dydžiai įskaito ir šį straipsnį):
      base × kalbos užbaigimas + base × bendras visų Vikipedijų užbaigimas + 100 × sunaikintų straipsnių skaičius.
      base – straipsnio gyvybės; pats jis į premiją neįeina. */
-  /* visų Vikipedijų: kiek straipsnių sunaikinta ir kiek jų yra (dydis žinomas tik gavus visų kalbų lentelę, kitaip 0) */
+  /* viso dabartinio šaltinio (pvz. visų kalbų Vikipedijų): kiek straipsnių sunaikinta ir kiek jų yra.
+     Wikimedia projektų dydis žinomas tik gavus visų svetainių lentelę (kitaip 0); Fandom – tik jau aplankytų wiki. */
   function totals() {
-    var gone = 0, all = 0;
-    Object.keys(S.gone).forEach(function (l) { gone += Object.keys(S.gone[l]).length; });
-    if (S.countsTs) langList().forEach(function (l) { all += cnt(l[0]); });
+    var gone = 0, all = 0, p = projOf(S.lang);
+    Object.keys(S.gone).forEach(function (l) { if (projOf(l) === p) gone += Object.keys(S.gone[l]).length; });
+    if (S.countsTs || p === "fandom") langList().forEach(function (l) { all += cnt(l[0]); });
     return { gone: gone, all: all, share: all ? Math.min(1, gone / all) : 0 };
   }
   function sharePct(share) { var p = share * 100; return (p >= 1 ? p.toFixed(2) : String(+p.toPrecision(2))).replace(".", ",") + " %"; }
   var totalSig = "";
-  function showTotal() {          // perskaičiuojama tik pasikeitus sunaikintų skaičiui ar Vikipedijų dydžiams
-    var sig = [S.destroyed, S.countsTs, cnt(S.lang), S.langs && S.langs.ts].join("|");
+  function showTotal() {          // perskaičiuojama tik pasikeitus sunaikintų skaičiui, šaltiniui ar svetainių dydžiams
+    var sig = [S.lang, S.destroyed, S.countsTs, cnt(S.lang), S.langs && S.langs.ts].join("|");
     if (sig === totalSig) return;
     totalSig = sig;
-    var t = totals();
-    $("totalDone").textContent = t.all ? "Bendras užbaigimas: " + sharePct(t.share) + " (" + t.gone.toLocaleString("lt-LT") + " iš " + (t.all / 1e6).toFixed(1).replace(".", ",") + " mln. straipsnių)" : "Bendras užbaigimas: –";
+    var t = totals(), of = t.all >= 1e6 ? (t.all / 1e6).toFixed(1).replace(".", ",") + " mln." : t.all.toLocaleString("lt-LT");
+    $("totalDone").textContent = t.all ? "Bendras užbaigimas: " + sharePct(t.share) + " (" + t.gone.toLocaleString("lt-LT") + " iš " + of + " straipsnių)" : "Bendras užbaigimas: –";
+    $("totalDone").title = "Viso šaltinio „" + project(projOf(S.lang)).name + "“ (visų " + (projOf(S.lang) === "fandom" ? "aplankytų wiki" : "kalbų") + ")";
   }
   function reward(base) {
     var n = cnt(S.lang), t = totals();
@@ -793,7 +870,7 @@
   function showMissing(title) {
     snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = norm(title);
-    body.innerHTML = '<div class="msg">Vikipedijoje nėra straipsnio tokiu pavadinimu.<br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
+    body.innerHTML = '<div class="msg">Čia nėra straipsnio tokiu pavadinimu.<br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
     $("retry").onclick = randomArticle;
     window.scrollTo(0, 0); render();
   }
@@ -841,13 +918,13 @@
     });
   }
 
-  /* Vikipedija riboja, kiek užklausų galima siųsti iš eilės. Nepavykus laukiama (10, 20, 40, daugiausia 60 s) ir bandoma dar kartą pačiam. */
+  /* svetainės riboja, kiek užklausų galima siųsti iš eilės. Nepavykus laukiama (10, 20, 40, daugiausia 60 s) ir bandoma dar kartą pačiam. */
   var retryTimer = 0, backoff = 0, queue = [], seq = 0;
   function failed(again) {
     save(); current = null;
     backoff = Math.min(60, backoff ? backoff * 2 : 10);
     var left_s = backoff;
-    body.innerHTML = '<div class="msg">Vikipedija laikinai neatsako (nėra interneto arba per daug užklausų iš eilės).<br>Bandysiu dar kartą po <span id="cd"></span> s.<br><br><button class="primary" id="retry">Bandyti dabar</button></div>';
+    body.innerHTML = '<div class="msg">' + project(projOf(S.lang)).name + ' laikinai neatsako (nėra interneto arba per daug užklausų iš eilės).<br>Bandysiu dar kartą po <span id="cd"></span> s.<br><br><button class="primary" id="retry">Bandyti dabar</button></div>';
     function go() { clearTimeout(retryTimer); again(); }
     $("retry").onclick = go;
     (function tick() { var el = $("cd"); if (!el) return; el.textContent = left_s; if (left_s-- <= 0) return go(); retryTimer = setTimeout(tick, 1000); })();
@@ -887,7 +964,8 @@
   function showAllGone() {
     snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "";
-    body.innerHTML = '<div class="msg"><b>🎉 Visa šios kalbos Vikipedija sunaikinta!</b><br>Neliko nė vieno straipsnio. Pasirink kitą kalbą viršuje.</div>';
+    body.innerHTML = '<div class="msg"><b></b><br>Neliko nė vieno straipsnio. Pasirink kitą ' + (projOf(S.lang) === "fandom" ? "wiki" : "kalbą") + ' ar šaltinį viršuje.</div>';
+    body.querySelector("b").textContent = "🎉 Viskas sunaikinta: " + siteTitle(S.lang) + "!";
     window.scrollTo(0, 0); render();
   }
 
@@ -920,7 +998,7 @@
     function alive() { return run === runs[slot] && S.counting[l] === c && c.own === own && (slot === "main" ? l === S.lang : l !== S.lang); }
     function step() {
       if (!alive()) return Promise.resolve(null);          // pakeista kalba arba ją perėmė kitas darbininkas: progresas lieka, tęsiama vėliau
-      return fetch("https://" + l + ".wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&list=allpages&apnamespace=0&apfilterredir=nonredirects&aplimit=max" + (c.cont ? "&apcontinue=" + encodeURIComponent(c.cont) : ""))
+      return fetch(apiUrl(l) + "&action=query&list=allpages&apnamespace=0&apfilterredir=nonredirects&aplimit=max" + (c.cont ? "&apcontinue=" + encodeURIComponent(c.cont) : ""))
         .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(function (j) {
           if (!alive()) return null;
@@ -986,8 +1064,14 @@
   function loadCount() {
     var l = S.lang;
     showStats();
-    api({ action: "query", meta: "siteinfo", siprop: "statistics" }).then(function (j) {
+    var fandom = projOf(l) === "fandom";
+    api({ action: "query", meta: "siteinfo", siprop: fandom ? "statistics|general" : "statistics" }).then(function (j) {
       if (l !== S.lang) return;
+      if (fandom) {         // Fandom wiki pavadinimas ir kalba žinomi tik iš pačios wiki
+        var g = j.query.general;
+        S.fandoms[l] = { name: g.sitename || codeOf(l), lang: g.lang || "en", dir: g.rtl ? "rtl" : "ltr" };
+        $("article").dir = langDir(l); buildProj();
+      }
       S.counts[l] = j.query.statistics.articles; save(); showStats();
       var ex = S.exact[l];
       if (ex && Date.now() - ex.ts < (ex.n <= SMALL ? 1 : 7) * 86400000) return;
@@ -995,11 +1079,32 @@
     }).catch(function () {});
   }
 
-  /* ---------- kalbos: visos veikiančios Vikipedijos (sąrašas imamas iš Wikimedia, atnaujinamas kas savaitę) ---------- */
+  /* ---------- kalbos: visos veikiančios Wikimedia svetainės (sąrašas imamas iš Wikimedia, atnaujinamas kas savaitę) ----------
+     S.langs.list: [kodas, pavadinimas, pavadinimas lietuviškai, rašymo kryptis, { projektas: svetainės kodas }] */
   if (!S.counts) S.counts = {};
-  var LANGS_FALLBACK = [["lt", "lietuvių", "lietuvių", "ltr"], ["en", "English", "anglų", "ltr"]];
-  function langList() { return S.langs && S.langs.list && S.langs.list.length ? S.langs.list : LANGS_FALLBACK; }
-  function langDir(code) { var x = langList().filter(function (l) { return l[0] === code; })[0]; return x && x[3] === "rtl" ? "rtl" : "ltr"; }
+  var LANGS_FALLBACK = [["lt", "lietuvių", "lietuvių", "ltr", { wikipedia: "lt", wiktionary: "lt", wikisource: "lt", wikiquote: "lt", wikibooks: "lt" }],
+    ["en", "English", "anglų", "ltr", { wikipedia: "en", wikisource: "en", wikinews: "en", wiktionary: "en", wikiquote: "en", wikibooks: "en", wikivoyage: "en", wikiversity: "en" }]];
+  /* dabartinio (ar nurodyto) šaltinio svetainės: [raktas, pavadinimas, pavadinimas lietuviškai, kryptis]; Fandom – wiki vietoje kalbų */
+  function langList(proj) {
+    proj = proj || projOf(S.lang);
+    if (proj === "fandom") {
+      var names = {};
+      FANDOM.forEach(function (f) { names["fandom:" + f[0]] = f[1]; });
+      Object.keys(S.fandoms).forEach(function (k) { if (!names[k]) names[k] = S.fandoms[k].name || codeOf(k); });
+      return Object.keys(names).map(function (k) { return [k, names[k], names[k], (S.fandoms[k] || {}).dir || "ltr"]; });
+    }
+    var base = S.langs && S.langs.list && S.langs.list.length ? S.langs.list : LANGS_FALLBACK;
+    return base.map(function (l) { var c = (l[4] || { wikipedia: l[0] })[proj]; return c ? [keyOf(proj, c), l[1], l[2], l[3]] : null; }).filter(Boolean);       // senas sąrašas (be l[4]) – tik Vikipedijos
+  }
+  function siteEntry(key) { return langList(projOf(key)).filter(function (l) { return l[0] === key; })[0]; }
+  function langDir(code) { var x = siteEntry(code); return x && x[3] === "rtl" ? "rtl" : "ltr"; }
+  /* trumpas svetainės pavadinimas: kalba („Lietuvių“) arba Fandom wiki pavadinimas */
+  function siteName(key) {
+    var l = siteEntry(key);
+    if (!l) return codeOf(key);
+    return projOf(key) === "fandom" ? l[1] : l[2].charAt(0).toUpperCase() + l[2].slice(1);
+  }
+  function siteTitle(key) { return projOf(key) === "fandom" ? siteName(key) : project(projOf(key)).name + " (" + siteName(key) + ")"; }
   /* kiek procentų tos kalbos Vikipedijos jau sunaikinta */
   function donePct(code) {
     var g = Object.keys(S.gone[code] || {}).length, n = cnt(code), ap = isExact(code) ? "" : "≈";       // ≈ – kalba dar nesuskaičiuota tiksliai
@@ -1015,20 +1120,23 @@
   function played(code) { return Object.keys(S.gone[code] || {}).length; }
   function isFull(code) { var n = cnt(code); return isExact(code) && !!n && played(code) >= n; }       // sunaikinti visi tos kalbos straipsniai (tik tiksliai suskaičiuotose)
   function buildLangs() {
-    var list = langList().slice();
-    if (!list.some(function (l) { return l[0] === S.lang; })) list.push([S.lang, S.lang, S.lang, "ltr"]);
+    var list = langList().slice(), fandom = projOf(S.lang) === "fandom";
+    if (!list.some(function (l) { return l[0] === S.lang; })) list.push([S.lang, codeOf(S.lang), codeOf(S.lang), "ltr"]);
     var mine = list.filter(function (l) { return l[0] === S.lang; })[0];
     var label = langName(mine).split(" – ")[0] + " · " + donePct(S.lang) + " ▾";
-    if ($("lang").textContent !== label) $("lang").textContent = label;
+    if ($("lang").textContent !== label) { $("lang").textContent = label; $("lang").title = fandom ? "Fandom wiki" : "Kalba"; }
     if ($("langPanel").hidden) return;
     var find = $("langFind").value.trim().toLowerCase();
+    $("langFind").placeholder = fandom ? "Ieškoti ar pridėti wiki (pvz. harrypotter)…" : "Ieškoti kalbos…";
     var when = function (t) { var d = new Date(t), p = function (x) { return (x < 10 ? "0" : "") + x; }; return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); };
     var bc = bgLang && S.counting[bgLang], bn = bgLang && langList().filter(function (x) { return x[0] === bgLang; })[0];
     var ready = langList().filter(function (x) { return S.exact[x[0]]; }).length;
-    $("langNote").textContent = (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
-      " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
+    $("langNote").textContent = fandom
+      ? "Įrašyk bet kurios Fandom wiki pavadinimą ar adresą (pvz. harrypotter arba harrypotter.fandom.com/lt) ir spausk Enter – ji bus pridėta. Straipsnių skaičius žinomas tik aplankytų wiki."
+      : (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
+        " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
     var sort = S.langSort || "name";
-    var sig = find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return played(l[0]) || ""; }).join(",");
+    var sig = find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return (played(l[0]) || "") + (fandom ? l[1] + cnt(l[0]) : ""); }).join(",");
     if (sig === langSig) return;
     langSig = sig;
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
@@ -1040,13 +1148,19 @@
     var done = list.filter(function (l) { return isFull(l[0]); }), open = list.filter(function (l) { return !isFull(l[0]); });       // užbaigtos – pačioje apačioje
     var fresh = open.filter(function (l) { return !played(l[0]); });
     [["Jau žaistos", open.filter(function (l) { return played(l[0]); }).sort(function (a, b) { return sort === "name" ? played(b[0]) - played(a[0]) || byName(a, b) : byName(a, b); })],
-     [(find ? "Rasta" : "Visos kalbos") + " (" + fresh.length + ")", fresh.sort(byName)],
+     [(find ? "Rasta" : fandom ? "Visos wiki" : "Visos kalbos") + " (" + fresh.length + ")", fresh.sort(byName)],
      ["Užbaigtos (" + done.length + ")", done.sort(byName)]].forEach(function (g) {
       if (!g[1].length) return;
       var head = document.createElement("div"); head.className = "lgroup"; head.textContent = g[0]; box.appendChild(head);
       g[1].forEach(function (l) { box.appendChild(langRow(l)); });
     });
-    if (!box.firstChild) box.textContent = "Tokios kalbos nėra.";
+    if (fandom && find && fandomKey(find) && !siteEntry(fandomKey(find))) {        // įrašyta wiki, kurios sąraše nėra, pridedama
+      var add = document.createElement("button"); add.type = "button"; add.className = "lrow ladd"; add.dataset.add = find;
+      add.textContent = "➕ Pridėti Fandom wiki „" + $("langFind").value.trim() + "“";
+      add.onclick = function () { addFandom($("langFind").value); };
+      box.appendChild(add);
+    }
+    if (!box.firstChild) box.textContent = fandom ? "Tokios wiki nėra. Įrašyk jos pavadinimą (be tarpų) arba adresą." : "Tokios kalbos nėra.";
     box.scrollTop = top;
   }
   /* kalbos sunkumas pagal raštą: kiek gyvybių vidutiniškai turi viena raidė (Unicode numeris), sprendžiant iš kalbos pavadinimo ta kalba.
@@ -1056,7 +1170,7 @@
   var LATIN_HP = 108;       // vidutinė lotyniška raidė, su ja lyginama
   function difficulty(l) {
     var letters = l[1].split("/")[0].match(/\p{L}/gu) || [];
-    var hp = LETTER_HP[l[0]] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
+    var hp = LETTER_HP[langCode(l[0])] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
     var level = LEVELS.filter(function (x) { return hp < x[0]; })[0], times = Math.round(hp / LATIN_HP);
     var x = document.createElement("span");
     x.className = "diff " + level[2]; x.textContent = level[1] + (times > 1 ? " ×" + times : "");
@@ -1088,9 +1202,67 @@
     if (v === S.lang) return;
     switchLang(v); randomArticle();
   }
-  /* pakeičia kalbą; kurį straipsnį atverti, nusprendžia iškvietėjas */
+  /* pakeičia svetainę (kalbą ar šaltinį); kurį straipsnį atverti, nusprendžia iškvietėjas */
   function switchLang(v) {
-    save(); current = null; S.lang = v; save(); seq++; clearTimeout(retryTimer); loading = false; queue = []; backoff = 0; $("article").dir = langDir(v); loadCount();
+    save(); current = null; S.lang = v; (S.projLast || (S.projLast = {}))[projOf(v)] = v; save();
+    seq++; clearTimeout(retryTimer); loading = false; queue = []; backoff = 0; $("article").dir = langDir(v); buildProj(); loadCount();
+  }
+  /* Fandom wiki raktas iš įrašyto pavadinimo ar adreso: „harrypotter“, „harrypotter.fandom.com/lt/wiki/…“ → „fandom:harrypotter/lt“ */
+  function fandomKey(text) {
+    var m = /^(?:https?:\/\/)?([a-z0-9-]+)(?:\.fandom\.com)?(?:\/([a-z]{2,3}(?:-[a-z]+)?))?(?:\/.*)?$/i.exec(String(text).trim());
+    return m ? "fandom:" + m[1].toLowerCase() + (m[2] ? "/" + m[2].toLowerCase() : "") : "";
+  }
+  /* nauja Fandom wiki: pirma patikrinama, ar ji yra (neegzistuojančią Fandom nukreipia kitur ir atsakymo negaunama) */
+  var adding = false;
+  function addFandom(text) {
+    var key = fandomKey(text);
+    if (!key) { alert("Įrašyk wiki pavadinimą be tarpų (pvz. harrypotter) arba jos adresą."); return; }
+    if (siteEntry(key)) { chooseLang(key); return; }
+    if (adding) return;
+    adding = true;
+    fetch(apiUrl(key) + "&action=query&meta=siteinfo&siprop=general%7Cstatistics").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
+      var g = j.query.general;
+      S.fandoms[key] = { name: g.sitename || codeOf(key), lang: g.lang || "en", dir: g.rtl ? "rtl" : "ltr" };
+      S.counts[key] = j.query.statistics.articles; save();
+      chooseLang(key);
+    }).catch(function () { alert("Fandom wiki „" + String(text).trim() + "“ nerasta."); }).then(function () { adding = false; });
+  }
+  /* ---------- šaltinio pasirinkimas ---------- */
+  function projGone(id) {         // kiek straipsnių sunaikinta visose šio šaltinio svetainėse
+    var n = 0;
+    Object.keys(S.gone).forEach(function (l) { if (projOf(l) === id) n += Object.keys(S.gone[l]).length; });
+    return n;
+  }
+  function buildProj() {
+    var p = project(projOf(S.lang)), label = p.icon + " " + p.name + " ▾";
+    if ($("proj").textContent !== label) $("proj").textContent = label;
+    if ($("projPanel").hidden) return;
+    var box = $("projList"); box.textContent = "";
+    PROJECTS.forEach(function (x) {
+      var row = document.createElement("button"), sites = langList(x.id).length, g = projGone(x.id), here = x.id === "fandom" ? null : siteEntry(keyOf(x.id, langCode(S.lang)));
+      var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
+      row.type = "button"; row.className = "prow" + (x.id === p.id ? " cur" : "");
+      el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
+      el("small", (x.id === "fandom" ? sites + " wiki" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
+        (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")) + (g ? " · sunaikinta " + g.toLocaleString("lt-LT") : ""));
+      row.onclick = function () { chooseProj(x.id); };
+      box.appendChild(row);
+    });
+  }
+  function openProj(open) {
+    $("projPanel").hidden = !open; $("proj").setAttribute("aria-expanded", open);
+    if (open) { buildProj(); $("projPanel").scrollTop = 0; fetchLangs(); }
+  }
+  /* pereinant į kitą šaltinį atveriama ten paskutinė naudota svetainė, kitaip ta pati kalba, kitaip anglų, kitaip pirmoji; tęsiamas paskutinis jos straipsnis */
+  function chooseProj(id) {
+    openProj(false);
+    if (id === projOf(S.lang)) return;
+    var last = S.projLast || {}, was = last[id], list = langList(id);
+    var lc = projOf(S.lang) === "fandom" ? langCode(last.wikipedia || "lt") : langCode(S.lang);      // iš Fandom (beveik visos angliškos) – žaidėjo Vikipedijos kalba
+    var pick = function (code) { return list.filter(function (l) { return codeOf(l[0]) === code; })[0]; };
+    var to = (was && siteEntry(was)) || pick(lc) || pick("en") || list[0];
+    if (!to) return;
+    switchLang(to[0]); resume();
   }
   /* visų Vikipedijų straipsnių skaičiai vienoje viešoje lentelėje (Wikimedia Commons, atnaujinama kas kelias valandas).
      Pokytis per parą: naujausia lentelės versija palyginama su maždaug paros senumo versija iš jos istorijos. */
@@ -1099,17 +1271,20 @@
       .then(function (r) { return r.json(); }).then(function (j) {
         var rev = j.query.pages[0].revisions[0], table = JSON.parse(rev.slots.main.content), names = table.schema.fields.map(function (f) { return f.name; });
         var site = names.indexOf("site"), art = names.indexOf("articles"), counts = {};
-        table.data.forEach(function (row) { var m = /^([a-z0-9-]+)\.wikipedia$/.exec(row[site]); if (m && row[art] > 0) counts[m[1]] = +row[art]; });
+        table.data.forEach(function (row) {        // lentelėje visi Wikimedia projektai: „lt.wikipedia“, „lt.wikisource“…
+          var m = /^([a-z0-9-]+)\.([a-z]+)$/.exec(row[site]);
+          if (m && WM.indexOf(m[2]) >= 0 && row[art] > 0) counts[keyOf(m[2], m[1])] = +row[art];
+        });
         return { time: Date.parse(rev.timestamp), counts: counts };
       });
   }
   var countsBusy = false;
   function fetchCounts() {
-    if (countsBusy || (S.countsTs && S.growth && Date.now() - S.countsTs < 3 * 3600000)) return;
+    if (countsBusy || (S.countsTs && S.growth && S.countsV === 2 && Date.now() - S.countsTs < 3 * 3600000)) return;        // countsV 2: skaičiai ir kitiems projektams, ne tik Vikipedijai
     countsBusy = true;
     fetchTable("").then(function (now) {
       Object.keys(now.counts).forEach(function (l) { if (!(l === S.lang && S.counts[l])) S.counts[l] = now.counts[l]; });
-      S.countsTs = Date.now(); save(); showStats();
+      S.countsTs = Date.now(); S.countsV = 2; save(); showStats();
       return fetchTable(new Date(now.time - 23 * 3600000).toISOString().slice(0, 19) + "Z").then(function (before) {     // paskutinė versija, senesnė nei 23 val.
         var growth = {};
         Object.keys(now.counts).forEach(function (l) { if (before.counts[l] && now.counts[l] !== before.counts[l]) growth[l] = now.counts[l] - before.counts[l]; });
@@ -1118,14 +1293,18 @@
     }).catch(function () {}).then(function () { countsBusy = false; });
   }
   function fetchLangs() {
-    if (S.langs && Date.now() - S.langs.ts < 7 * 86400000) return;
+    if (S.langs && S.langs.list && S.langs.list[0] && S.langs.list[0][4] && Date.now() - S.langs.ts < 7 * 86400000) return;        // senas sąrašas (tik Vikipedijos) atnaujinamas iš karto
     fetch("https://meta.wikimedia.org/w/api.php?action=sitematrix&format=json&formatversion=2&origin=*&smtype=language&uselang=lt")
       .then(function (r) { return r.json(); }).then(function (j) {
         var m = j.sitematrix, list = [];
         Object.keys(m).filter(function (k) { return /^\d+$/.test(k); }).forEach(function (k) {
-          var e = m[k], w = (e.site || []).filter(function (s) { return s.code === "wiki" && !s.closed; })[0];
-          var host = w && /^https:\/\/([a-z0-9-]+)\.wikipedia\.org$/.exec(w.url);
-          if (host) list.push([host[1], e.name || host[1], e.localname || e.name || host[1], e.dir || "ltr"]);
+          var e = m[k], projs = {}, first = "";
+          (e.site || []).forEach(function (s) {
+            var h = /^https:\/\/([a-z0-9-]+)\.([a-z]+)\.org$/.exec(s.url || "");
+            if (!h || WM.indexOf(h[2]) < 0 || (s.closed && h[2] !== "wikinews")) return;       // uždarytos neberodomos, išskyrus Vikinaujienas (visos uždarytos, bet skaitomos)
+            projs[h[2]] = h[1]; first = first || h[1];
+          });
+          if (first) list.push([projs.wikipedia || first, e.name || first, e.localname || e.name || first, e.dir || "ltr", projs]);
         });
         if (list.length) { S.langs = { ts: Date.now(), list: list }; $("article").dir = langDir(S.lang); save(); showStats(); }
       }).catch(function () {});
@@ -1133,16 +1312,23 @@
 
   /* kalbose be tarpų tarp žodžių (japonų, kinų, tajų…) tekstas padalijamas į žodžius pagal kalbos taisykles */
   var NO_SPACES = /^(ja|zh|zh-yue|zh-classical|wuu|gan|cdo|th|lo|km|my|bo|dz)$/;
+  /* skaidyklė pagal tikrą teksto kalbą; netinkamas kalbos kodas (pvz. „roa-tara“) – pagal naršyklės kalbą */
+  var segs = {};
+  function segmenter(gran) {
+    var lc = langCode(S.lang), k = lc + "|" + gran;
+    if (!segs[k]) { try { segs[k] = new Intl.Segmenter(lc, { granularity: gran }); } catch (e) { segs[k] = new Intl.Segmenter(undefined, { granularity: gran }); } }
+    return segs[k];
+  }
   function words(part) {
-    if (!NO_SPACES.test(S.lang) || !window.Intl || !Intl.Segmenter) return [part];
-    var out = [], it = new Intl.Segmenter(S.lang, { granularity: "word" }).segment(part)[Symbol.iterator](), s;
+    if (!NO_SPACES.test(langCode(S.lang)) || !window.Intl || !Intl.Segmenter) return [part];
+    var out = [], it = segmenter("word").segment(part)[Symbol.iterator](), s;
     while (!(s = it.next()).done) { if (!s.value.isWordLike && out.length) out[out.length - 1] += s.value.segment; else out.push(s.value.segment); }
     return out;
   }
   /* rašto ženklai: raidė su prie jos prikibusiais ženklais lieka kartu */
   function graphemes(word) {
     if (!window.Intl || !Intl.Segmenter) return Array.from(word);
-    return Array.from(new Intl.Segmenter(S.lang, { granularity: "grapheme" }).segment(word), function (s) { return s.segment; });
+    return Array.from(segmenter("grapheme").segment(word), function (s) { return s.segment; });
   }
 
   /* ---------- sąsaja ---------- */
@@ -1246,7 +1432,7 @@
   function parseSave(text) {
     var f = null;
     try { f = JSON.parse(text); } catch (e) {}
-    if (!f || f.game !== "wikitrintukas" || f.key !== KEY || !f.data || typeof f.data.total !== "number" || !/^[a-z0-9-]+$/.test(f.data.lang)) {
+    if (!f || f.game !== "wikitrintukas" || f.key !== KEY || !f.data || typeof f.data.total !== "number" || !/^[a-z0-9:\/-]+$/.test(f.data.lang)) {
       var bad = new Error("Tai ne Wiki trintuko progreso failas."); bad.foreign = true; throw bad;
     }
     return f;
@@ -1559,8 +1745,9 @@
   $("more").onclick = function () { openDrawer(!$("side").classList.contains("open")); };
   $("rnd").onclick = randomArticle;
   $("orig").onclick = function () {
-    if (current) window.open("https://" + S.lang + ".wikipedia.org/wiki/" + encodeURIComponent(current.title.replace(/ /g, "_")), "_blank", "noopener");
+    if (current) window.open(siteBase(S.lang) + "/wiki/" + encodeURIComponent(current.title.replace(/ /g, "_")), "_blank", "noopener");
   };
+  $("proj").onclick = function () { openProj($("projPanel").hidden); };
   delete S.follow;
   $("follow").checked = !!S.scroll;
   $("follow").onchange = function () { S.scroll = this.checked; save(); };
@@ -1569,7 +1756,12 @@
   $("langFind").oninput = function () { buildLangs(); $("langList").scrollTop = 0; };
   $("langSort").value = S.langSort || "name";
   $("langSort").onchange = function () { S.langSort = this.value; save(); buildLangs(); $("langList").scrollTop = 0; };
-  $("langFind").onkeydown = function (e) { if (e.key === "Enter") { var first = $("langList").querySelector(".lrow"); if (first) chooseLang(first.dataset.code); } };
+  $("langFind").onkeydown = function (e) {
+    if (e.key !== "Enter") return;
+    var first = $("langList").querySelector(".lrow");
+    if (first && first.dataset.code) chooseLang(first.dataset.code);
+    else if (projOf(S.lang) === "fandom" && this.value.trim()) addFandom(this.value);
+  };
   function openSettings(open) { $("setPanel").hidden = !open; $("gear").setAttribute("aria-expanded", open); }
   $("gear").onclick = function () { openSettings($("setPanel").hidden); };
   if (!/^(top|bottom|random)$/.test(S.order)) S.order = "top";
@@ -1579,7 +1771,7 @@
   });
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
-  var PANELS = [["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
+  var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") PANELS.forEach(function (p) { if (!$(p[0]).hidden) { p[2](false); $(p[3]).focus(); } });
   });
@@ -1605,11 +1797,16 @@
 
   buildShop(); render(); loadCount(); fetchLangs(); fetchCounts(); startFile(); ghCheck();
   $("ghToken").onkeydown = $("ghRepo").onkeydown = function (e) { if (e.key === "Enter") ghConnect(); };
-  /* atidaromas paskutinis trintas straipsnis; jei jis sunaikintas – lieka sunaikinimo langas; jei jo nėra – atsitiktinis */
-  var want = decodeURIComponent((location.hash || "").slice(1)), last = (S.last || {})[S.lang];
-  var ended = (S.ended || {})[S.lang] || (last && isGone(last) ? { t: last } : null);
-  if (ended && (!want || norm(want) === norm(ended.t))) { current = { title: ended.t, done: true }; showEnded(ended); render(); }
-  else if (want) load(want); else if (last && !isGone(last)) load(last); else randomArticle();
+  /* atidaromas paskutinis šios svetainės trintas straipsnis; jei jis sunaikintas – lieka sunaikinimo langas; jei jo nėra – atsitiktinis */
+  function resume(want) {
+    var last = (S.last || {})[S.lang];
+    var ended = (S.ended || {})[S.lang] || (last && isGone(last) ? { t: last } : null);
+    if (ended && (!want || norm(want) === norm(ended.t))) { current = { title: ended.t, done: true }; showEnded(ended); render(); }
+    else if (want) load(want); else if (last && !isGone(last)) load(last); else randomArticle();
+  }
+  (S.projLast || (S.projLast = {}))[projOf(S.lang)] = S.lang;
+  buildProj();
+  resume(decodeURIComponent((location.hash || "").slice(1)));
 })();
 </script>
 </body>
