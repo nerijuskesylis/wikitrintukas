@@ -403,7 +403,7 @@
       if (it && it.hp < it.max) d.push([i, it.max - it.hp]);
     }
     var all = started();
-    all[norm(current.title)] = { v: PROG_V, u: HP_V, t: current.title, r: r, d: d, pct: (1 - left / full) * 100, ts: Date.now() };
+    all[norm(current.title)] = { v: PROG_V, u: HP_V, t: current.title, n: current.name, r: r, d: d, pct: (1 - left / full) * 100, ts: Date.now() };
     Object.keys(all).sort(function (a, b) { return all[b].ts - all[a].ts; }).slice(STARTED_MAX).forEach(function (k) { delete all[k]; });
     dirty = false;
   }
@@ -444,13 +444,13 @@
     list.forEach(function (x) {
       var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em"), pc = document.createElement("b");
       var name = project(projOf(x.lang)).icon + " " + siteName(x.lang);
-      n.textContent = x.p.t; n.dir = "auto"; lg.textContent = name; pc.textContent = x.p.pct.toFixed(1) + " %"; b.title = "Tęsti: " + x.p.t + " (" + siteTitle(x.lang) + ")";
+      n.textContent = x.p.n || x.p.t; n.dir = "auto"; lg.textContent = name; pc.textContent = x.p.pct.toFixed(1) + " %"; b.title = "Tęsti: " + (x.p.n || x.p.t) + " (" + siteTitle(x.lang) + ")";
       b.appendChild(n); b.appendChild(lg); b.appendChild(pc);
       b.onclick = function () {
         openDrawer(false);
         /* įsimenama, kur buvo trinama, kad sunaikinus šį straipsnį būtų grąžinta atgal */
         if (current && !current.done && !(x.lang === S.lang && norm(current.title) === norm(x.p.t)))
-          S.back = { l: S.lang, t: current.title, y: Math.round(window.scrollY), to: x.lang, tt: norm(x.p.t) };
+          S.back = { l: S.lang, t: current.title, n: current.name, y: Math.round(window.scrollY), to: x.lang, tt: norm(x.p.t) };
         if (x.lang !== S.lang) switchLang(x.lang);
         load(x.p.t);
       };
@@ -488,9 +488,16 @@
     { id: "wikibooks",   icon: "📚", name: "Vikiknygos",     desc: "Vadovėliai ir mokymo knygos" },
     { id: "wikivoyage",  icon: "🧳", name: "Vikikelionės",   desc: "Kelionių vadovai" },
     { id: "wikiversity", icon: "🎓", name: "Vikiversitetas", desc: "Mokymo medžiaga" },
-    { id: "fandom",      icon: "🎮", name: "Fandom",         desc: "Žaidimų, filmų, serialų ir knygų enciklopedijos" }
+    { id: "fandom",      icon: "🎮", name: "Fandom",         desc: "Žaidimų, filmų, serialų ir knygų enciklopedijos", own: true },
+    { id: "wikihow",     icon: "🛠️", name: "wikiHow",        desc: "Instrukcijos „kaip padaryti“ (anglų kalba)", own: true },
+    { id: "devto",       icon: "💻", name: "DEV",            desc: "Programuotojų straipsniai ir tinklaraščiai (dev.to)", own: true },
+    { id: "stackexchange", icon: "❓", name: "Stack Exchange", desc: "Klausimai ir atsakymai įvairiausiomis temomis", own: true }
   ];
-  var WM = PROJECTS.map(function (p) { return p.id; }).filter(function (id) { return id !== "fandom"; });
+  var WM = PROJECTS.filter(function (p) { return !p.own; }).map(function (p) { return p.id; });       // Wikimedia projektai
+  /* šaltiniai su savo API (ne MediaWiki arba be atsitiktinių ir visų puslapių sąrašų): jiems tikslus skaičiavimas nevyksta */
+  function isMW(proj) { return !/^(wikihow|devto|stackexchange)$/.test(proj); }
+  /* šaltiniai, kurių svetainės vadinamos savo vardais (ne kalbomis) */
+  function named(proj) { return /^(fandom|devto|stackexchange)$/.test(proj); }
   /* Fandom wiki, kurios rodomos iš karto (kitas galima pridėti kalbų sąraše įrašius pavadinimą).
      Didžiausios veikiančios iš Wikidata „Fandom wiki ID“ sąrašo, patikrintos 2026-11-29: [adresas, pavadinimas, straipsnių, kalba (jei ne anglų)] */
   var FANDOM = [
@@ -1262,6 +1269,56 @@
     ["tinn/pt-br","TINN Wiki",2,"pt-br"],["luca/pl","Luca Wiki",2,"pl"]];
   var FANDOM_N = {}, FANDOM_LANG = {}, RTL = /^(ar|arz|ckb|fa|he|ur|yi)$/;
   FANDOM.forEach(function (f) { FANDOM_N["fandom:" + f[0]] = f[2]; if (f[3]) FANDOM_LANG["fandom:" + f[0]] = f[3]; });
+  /* Stack Exchange svetainės (patikrinta 2026-11-29): [api raktas, pavadinimas, adresas, klausimų, sukūrimo laikas (unix s), kalba (jei ne anglų)] */
+  var SE = [
+    ["stackoverflow","Stack Overflow","https://stackoverflow.com",24245445,1221436800],["math","Mathematics","https://math.stackexchange.com",1702522,1288038715],["superuser","Super User","https://superuser.com",516896,1250553600],["ru.stackoverflow","Stack Overflow на русском","https://ru.stackoverflow.com",470187,1449851367,"ru"],
+    ["askubuntu","Ask Ubuntu","https://askubuntu.com",425811,1286712000],["serverfault","Server Fault","https://serverfault.com",329212,1243296000],["tex","TeX - LaTeX","https://tex.stackexchange.com",274937,1289510398],["physics","Physics","https://physics.stackexchange.com",248947,1298586551],
+    ["unix","Unix & Linux","https://unix.stackexchange.com",246161,1294871917],["stats","Cross Validated","https://stats.stackexchange.com",219835,1288900046],["electronics","Electrical Engineering","https://electronics.stackexchange.com",215430,1300734875],["es.stackoverflow","Stack Overflow en español","https://es.stackoverflow.com",197234,1495050784,"es"],
+    ["mathoverflow.net","MathOverflow","https://mathoverflow.net",168858,1254154260],["gis","Geographic Information Systems","https://gis.stackexchange.com",167995,1299486043],["pt.stackoverflow","Stack Overflow em Português","https://pt.stackoverflow.com",151684,1431965114,"pt"],["salesforce","Salesforce","https://salesforce.stackexchange.com",136066,1410383915],
+    ["english","English Language & Usage","https://english.stackexchange.com",133585,1290463924],["apple","Ask Different","https://apple.stackexchange.com",131915,1296250821],["blender","Blender","https://blender.stackexchange.com",123270,1434461820],["wordpress","WordPress Development","https://wordpress.stackexchange.com",116420,1297718441],
+    ["ell","English Language Learners","https://ell.stackexchange.com",114936,1441719420],["magento","Magento","https://magento.stackexchange.com",113255,1441114620],["dba","Database Administrators","https://dba.stackexchange.com",105813,1313521200],["gaming","Arqade","https://gaming.stackexchange.com",103637,1286391600],
+    ["sharepoint","SharePoint","https://sharepoint.stackexchange.com",102956,1315940400],["mathematica","Mathematica","https://mathematica.stackexchange.com",98338,1342483200],["diy","Home Improvement","https://diy.stackexchange.com",93642,1299184860],["drupal","Drupal Answers","https://drupal.stackexchange.com",88146,1314738000],
+    ["scifi","Science Fiction & Fantasy","https://scifi.stackexchange.com",81186,1323802800],["codereview","Code Review","https://codereview.stackexchange.com",78205,1436881020],["security","Information Security","https://security.stackexchange.com",70329,1310490000],["softwareengineering","Software Engineering","https://softwareengineering.stackexchange.com",64571,1292524346],
+    ["android","Android Enthusiasts","https://android.stackexchange.com",59862,1300996634],["gamedev","Game Development","https://gamedev.stackexchange.com",57842,1287695708],["ethereum","Ethereum","https://ethereum.stackexchange.com",54649,1498500594],["rpg","Role-playing Games","https://rpg.stackexchange.com",51873,1334176200],
+    ["travel","Travel","https://travel.stackexchange.com",51363,1358885491],["cs","Computer Science","https://cs.stackexchange.com",50247,1439905020],["chemistry","Chemistry","https://chemistry.stackexchange.com",47598,1431546723],["robotics","Robotics","https://robotics.stackexchange.com",46971,1639665691],
+    ["academia","Academia","https://academia.stackexchange.com",46848,1398277239],["judaism","Mi Yodeya","https://judaism.stackexchange.com",45889,1336500000],["money","Personal Finance & Money","https://money.stackexchange.com",40280,1393453216],["worldbuilding","Worldbuilding","https://worldbuilding.stackexchange.com",39800,1447708127],
+    ["webmasters","Webmasters","https://webmasters.stackexchange.com",38792,1286997420],["raspberrypi","Raspberry Pi","https://raspberrypi.stackexchange.com",37582,1447786122],["graphicdesign","Graphic Design","https://graphicdesign.stackexchange.com",37264,1396459790],["datascience","Data Science","https://datascience.stackexchange.com",36332,1499704419],
+    ["webapps","Web Applications","https://webapps.stackexchange.com",34653,1285874037],["ux","User Experience","https://ux.stackexchange.com",33461,1325624400],["workplace","The Workplace","https://workplace.stackexchange.com",32990,1392922800],["crypto","Cryptography","https://crypto.stackexchange.com",32296,1435671420],
+    ["law","Law","https://law.stackexchange.com",32210,1467819836],["bitcoin","Bitcoin","https://bitcoin.stackexchange.com",32063,1507579373],["japanese","Japanese Language","https://japanese.stackexchange.com",31688,1441805820],["ja.stackoverflow","スタック・オーバーフロー","https://ja.stackoverflow.com",31546,1639665221,"ja"],
+    ["puzzling","Puzzling","https://puzzling.stackexchange.com",31119,1462373480],["biology","Biology","https://biology.stackexchange.com",29667,1432150236],["dsp","Signal Processing","https://dsp.stackexchange.com",29130,1447708127],["mechanics","Motor Vehicle Maintenance & Repair","https://mechanics.stackexchange.com",28549,1473796633],
+    ["emacs","Emacs","https://emacs.stackexchange.com",28405,1447708127],["movies","Movies & TV","https://movies.stackexchange.com",28366,1422480963],["cooking","Seasoned Advice","https://cooking.stackexchange.com",28224,1287084715],["photo","Photography","https://photo.stackexchange.com",27583,1288296279],
+    ["music","Music: Practice & Theory","https://music.stackexchange.com",27376,1441805820],["aviation","Aviation","https://aviation.stackexchange.com",27207,1447708127],["philosophy","Philosophy","https://philosophy.stackexchange.com",26246,1467819836],["arduino","Arduino","https://arduino.stackexchange.com",25058,1500324502],
+    ["rus","Русский язык","https://rus.stackexchange.com",24647,1564693434,"ru"],["quant","Quantitative Finance","https://quant.stackexchange.com",23653,1481567382],["softwarerecs","Software Recommendations","https://softwarerecs.stackexchange.com",23394,1441805820],["bicycles","Bicycles","https://bicycles.stackexchange.com",22260,1312311600],
+    ["hinduism","Hinduism","https://hinduism.stackexchange.com",20826,1639665691],["space","Space Exploration","https://space.stackexchange.com",19965,1639665691],["christianity","Christianity","https://christianity.stackexchange.com",18839,1369832400],["gardening","Gardening & Landscaping","https://gardening.stackexchange.com",18772,1564693434],
+    ["hermeneutics","Biblical Hermeneutics","https://hermeneutics.stackexchange.com",18665,1564693434],["german","German Language","https://german.stackexchange.com",18649,1564693434],["politics","Politics","https://politics.stackexchange.com",18547,1639665691],["engineering","Engineering","https://engineering.stackexchange.com",17544,1639665691],
+    ["networkengineering","Network Engineering","https://networkengineering.stackexchange.com",17065,1435092632],["civicrm","CiviCRM","https://civicrm.stackexchange.com",17032,1639665691],["economics","Economics","https://economics.stackexchange.com",16267,1639665691],["astronomy","Astronomy","https://astronomy.stackexchange.com",15878,1639665491],
+    ["islam","Islam","https://islam.stackexchange.com",15714,1564693434],["history","History","https://history.stackexchange.com",15673,1564693434],["vi","Vi and Vim","https://vi.stackexchange.com",15487,1639665691],["craftcms","Craft CMS","https://craftcms.stackexchange.com",14620,1639765508],
+    ["codegolf","Code Golf","https://codegolf.stackexchange.com",14607,1456246452],["french","French Language","https://french.stackexchange.com",14404,1564693434],["boardgames","Board & Card Games","https://boardgames.stackexchange.com",14376,1564693434],["sitecore","Sitecore","https://sitecore.stackexchange.com",13952,1639665691],
+    ["cstheory","Theoretical Computer Science","https://cstheory.stackexchange.com",13623,1291150150],["writing","Writing","https://writing.stackexchange.com",13457,1564693434],["quantumcomputing","Quantum Computing","https://quantumcomputing.stackexchange.com",13309,1639665691],["ai","Artificial Intelligence","https://ai.stackexchange.com",12812,1639665491],
+    ["anime","Anime & Manga","https://anime.stackexchange.com",12733,1440509820],["expressionengine","ExpressionEngine® Answers","https://expressionengine.stackexchange.com",12504,1421269200],["chinese","Chinese Language","https://chinese.stackexchange.com",12467,1564693434],["scicomp","Computational Science","https://scicomp.stackexchange.com",11944,1564693434],
+    ["linguistics","Linguistics","https://linguistics.stackexchange.com",11857,1564693434],["sqa","Software Quality Assurance & Testing","https://sqa.stackexchange.com",11666,1564693434],["skeptics","Skeptics","https://skeptics.stackexchange.com",11574,1332366021],["fitness","Physical Fitness","https://fitness.stackexchange.com",10398,1564693434],
+    ["sound","Sound Design","https://sound.stackexchange.com",10166,1564693434],["reverseengineering","Reverse Engineering","https://reverseengineering.stackexchange.com",9913,1639665691],["chess","Chess","https://chess.stackexchange.com",9731,1564693434],["spanish","Spanish Language","https://spanish.stackexchange.com",9502,1564693434],
+    ["buddhism","Buddhism","https://buddhism.stackexchange.com",9231,1639665691],["video","Video Production","https://video.stackexchange.com",9172,1564693434],["pets","Pets","https://pets.stackexchange.com",8588,1639665691],["psychology","Psychology & Neuroscience","https://psychology.stackexchange.com",8252,1564693434],
+    ["solana","Solana","https://solana.stackexchange.com",8240,1751574779],["elementaryos","elementary OS","https://elementaryos.stackexchange.com",8220,0],["literature","Literature","https://literature.stackexchange.com",8212,1639665691],["expatriates","Expatriates","https://expatriates.stackexchange.com",8207,1639665691],
+    ["medicalsciences","Medical Sciences","https://medicalsciences.stackexchange.com",8032,0],["joomla","Joomla","https://joomla.stackexchange.com",7942,1639665691],["earthscience","Earth Science","https://earthscience.stackexchange.com",7567,1639665691],["tridion","Tridion","https://tridion.stackexchange.com",7432,1639665691],
+    ["latin","Latin Language","https://latin.stackexchange.com",7255,1639665691],["parenting","Parenting","https://parenting.stackexchange.com",7057,1564693434],["retrocomputing","Retrocomputing","https://retrocomputing.stackexchange.com",6838,1639665691],["bioinformatics","Bioinformatics","https://bioinformatics.stackexchange.com",6699,1639665691],
+    ["pm","Project Management","https://pm.stackexchange.com",6487,1564693434],["outdoors","The Great Outdoors","https://outdoors.stackexchange.com",6349,1564693434],["sports","Sports","https://sports.stackexchange.com",6301,1564693434],["opendata","Open Data","https://opendata.stackexchange.com",6290,0],
+    ["homebrew","Homebrewing","https://homebrew.stackexchange.com",6209,1564693434],["3dprinting","3D Printing","https://3dprinting.stackexchange.com",6040,1639665491],["tor","Tor","https://tor.stackexchange.com",5822,1639665691],["russian","Russian Language","https://russian.stackexchange.com",5579,1564693434],
+    ["devops","DevOps","https://devops.stackexchange.com",5545,1639665691],["hsm","History of Science and Mathematics","https://hsm.stackexchange.com",5352,1639665691],["mattermodeling","Matter Modeling","https://mattermodeling.stackexchange.com",5209,1639665691],["substrate","Substrate and Polkadot","https://substrate.stackexchange.com",5141,0],
+    ["opensource","Open Source","https://opensource.stackexchange.com",5138,1639665691],["ham","Amateur Radio","https://ham.stackexchange.com",5131,1639665491],["patents","Ask Patents","https://patents.stackexchange.com",4961,1348106226],["bricks","Bricks","https://bricks.stackexchange.com",4916,1564693434],
+    ["or","Operations Research","https://or.stackexchange.com",4766,1639665691],["hardwarerecs","Hardware Recommendations","https://hardwarerecs.stackexchange.com",4573,0],["monero","Monero","https://monero.stackexchange.com",4451,1639665691],["woodworking","Woodworking","https://woodworking.stackexchange.com",4429,1639665691],
+    ["computergraphics","Computer Graphics","https://computergraphics.stackexchange.com",4208,1639665691],["matheducators","Mathematics Educators","https://matheducators.stackexchange.com",4107,1639665691],["interpersonal","Interpersonal Skills","https://interpersonal.stackexchange.com",3958,0],["italian","Italian Language","https://italian.stackexchange.com",3906,1639665691],
+    ["genealogy","Genealogy & Family History","https://genealogy.stackexchange.com",3820,1639665691],["lifehacks","Lifehacks","https://lifehacks.stackexchange.com",3174,1639665691],["cardano","Cardano","https://cardano.stackexchange.com",2774,1643898670],["portuguese","Portuguese Language","https://portuguese.stackexchange.com",2635,1639665691],
+    ["crafts","Arts & Crafts","https://crafts.stackexchange.com",2459,1639665491],["eosio","EOS.IO","https://eosio.stackexchange.com",2397,1639665691],["martialarts","Martial Arts","https://martialarts.stackexchange.com",2385,1564693434],["iot","Internet of Things","https://iot.stackexchange.com",2381,1639665691],
+    ["musicfans","Music Fans","https://musicfans.stackexchange.com",2309,0],["ukrainian","Ukrainian Language","https://ukrainian.stackexchange.com",2302,1639665691,"uk"],["sustainability","Sustainable Living","https://sustainability.stackexchange.com",2244,1639665691],["tezos","Tezos","https://tezos.stackexchange.com",2220,1639665691],
+    ["poker","Poker","https://poker.stackexchange.com",2199,1564693434],["mythology","Mythology & Folklore","https://mythology.stackexchange.com",2118,1639665691],["korean","Korean Language","https://korean.stackexchange.com",2105,1639665691],["freelancing","Freelancing","https://freelancing.stackexchange.com",2054,1639665691],
+    ["proofassistants","Proof Assistants","https://proofassistants.stackexchange.com",1662,0],["esperanto","Esperanto Language","https://esperanto.stackexchange.com",1652,1639665691],["ebooks","Ebooks","https://ebooks.stackexchange.com",1556,1639665691],["coffee","Coffee","https://coffee.stackexchange.com",1513,1639665691],
+    ["languagelearning","Language Learning","https://languagelearning.stackexchange.com",1471,1639665691],["stellar","Stellar","https://stellar.stackexchange.com",1457,1639665691],["cseducators","Computer Science Educators","https://cseducators.stackexchange.com",1282,1639665691],["alcohol","Beer, Wine & Spirits","https://alcohol.stackexchange.com",1192,1639665691],
+    ["iota","Iota","https://iota.stackexchange.com",1087,1639665691],["langdev","Programming Language Design and Implementation","https://langdev.stackexchange.com",993,0],["drones","Drones and Model Aircraft","https://drones.stackexchange.com",948,1639665691],["vegetarianism","Veganism & Vegetarianism","https://vegetarianism.stackexchange.com",784,0],
+    ["conlang","Constructed Languages","https://conlang.stackexchange.com",685,0],["genai","GenAI","https://genai.stackexchange.com",658,0],["bioacoustics","Bioacoustics","https://bioacoustics.stackexchange.com",596,0],["communitybuilding","Community Building","https://communitybuilding.stackexchange.com",583,0]];
+  /* apytiksliai straipsnių skaičiai: wikiHow – pagal svetainės žemėlapį, DEV – pagal atsitiktinių straipsnių numerių imtį */
+  var EXT_N = { "wikihow:en": 64056, "devto:en": 2750000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
+  SE.forEach(function (x) { var k = "stackexchange:" + x[0]; EXT_N[k] = x[3]; SE_HOST[k] = x[2]; SE_LAUNCH[k] = x[4]; if (x[5]) SE_LANG[k] = x[5]; });
   if (!S.fandoms) S.fandoms = {};       // aplankytos ir pridėtos Fandom wiki: { raktas: { name, lang, dir } }
   function project(id) { return PROJECTS.filter(function (p) { return p.id === id; })[0] || PROJECTS[0]; }
   function projOf(key) { var i = key.indexOf(":"); return i < 0 ? "wikipedia" : key.slice(0, i); }
@@ -1270,11 +1327,19 @@
   function siteBase(key) {          // svetainės adresas be galinio „/“ (Fandom kalbos versija – su „/kalba“)
     var p = projOf(key), c = codeOf(key);
     if (p === "fandom") { var f = c.split("/"); return "https://" + f[0] + ".fandom.com" + (f[1] ? "/" + f[1] : ""); }
+    if (p === "wikihow") return "https://www.wikihow.com";
+    if (p === "devto") return "https://dev.to";
+    if (p === "stackexchange") return SE_HOST[key] || "https://" + c + ".stackexchange.com";
     return "https://" + c + "." + p + ".org";
   }
   function siteHost(key) { return /^https:\/\/[^\/]+/.exec(siteBase(key))[0]; }
-  function apiUrl(key) { return siteBase(key) + (projOf(key) === "fandom" ? "/api.php" : "/w/api.php") + "?format=json&formatversion=2&origin=*"; }
-  function langCode(key) { return projOf(key) === "fandom" ? (S.fandoms[key] || {}).lang || FANDOM_LANG[key] || "en" : codeOf(key); }      // tikra teksto kalba (žodžiams ir raidėms skaidyti)
+  function apiUrl(key) { return siteBase(key) + (/^(fandom|wikihow)$/.test(projOf(key)) ? "/api.php" : "/w/api.php") + "?format=json&formatversion=2&origin=*"; }
+  function langCode(key) {
+    var p = projOf(key);
+    if (p === "fandom") return (S.fandoms[key] || {}).lang || FANDOM_LANG[key] || "en";
+    if (p === "stackexchange") return SE_LANG[key] || "en";
+    return codeOf(key);
+  }      // tikra teksto kalba (žodžiams ir raidėms skaidyti)
 
   /* ---------- svetainės API (tik skaitymas) ---------- */
   function api(params) {
@@ -1590,7 +1655,7 @@
     S.destroyed++; markGone(current.title); delete started()[norm(current.title)];
     var r = reward(full);
     S.money += r.lang + r.total + r.count;
-    (S.ended || (S.ended = {}))[S.lang] = { t: current.title, full: full, reward: r };       // kad langas liktų ir perkrovus puslapį
+    (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r };       // kad langas liktų ir perkrovus puslapį
     var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
     S.back = null;
     save();
@@ -1611,7 +1676,7 @@
   function totals(p) {
     var gone = 0, all = 0; p = p || projOf(S.lang);
     Object.keys(S.gone).forEach(function (l) { if (projOf(l) === p) gone += Object.keys(S.gone[l]).length; });
-    if (S.countsTs || p === "fandom") langList(p).forEach(function (l) { all += cnt(l[0]); });
+    if (S.countsTs || project(p).own) langList(p).forEach(function (l) { all += cnt(l[0]); });
     return { gone: gone, all: all, share: all ? Math.min(1, gone / all) : 0 };
   }
   function bigNum(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mln." : n.toLocaleString("lt-LT"); }
@@ -1645,7 +1710,7 @@
     $("next").onclick = randomArticle;
     if (!back) return;
     var btn = $("next"), note = $("backNote"), secs = 3, me = current;
-    btn.textContent = "↩ Grįžti: " + back.t;
+    btn.textContent = "↩ Grįžti: " + (back.n || back.t);
     btn.onclick = function () { clearTimeout(timer); goBack(back); };
     var other = document.createElement("button"); other.textContent = "Kitas straipsnis";
     other.style.marginLeft = "8px"; other.onclick = function () { clearTimeout(timer); randomArticle(); };
@@ -1676,6 +1741,81 @@
     });
   }
 
+  /* ---------- straipsnių gavimas iš skirtingų šaltinių ----------
+     Straipsnio raktas (title) – tai, kas įrašoma į S.gone ir S.prog: MediaWiki – pavadinimas, DEV ir Stack Exchange – numeris.
+     fetchPage grąžina { title: raktas, name: rodomas pavadinimas, html, url }; randomIds – atsitiktinių straipsnių raktų sąrašą. */
+  function missing(msg) { var e = new Error(msg || "Tokio straipsnio nėra"); e.missing = true; return e; }
+  function getJson(u) { return fetch(u).then(function (r) { if (r.status === 404) throw missing(); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function unesc(t) { return new DOMParser().parseFromString("<b>" + t + "</b>", "text/html").body.textContent; }       // Stack Exchange pavadinimai ateina su HTML ženklais (&#39;)
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  /* Stack Exchange: be rakto ~300 užklausų per parą; atsakymai ateina kartu su klausimu, todėl vienas atsitiktinių sąrašas duoda 20 pilnų straipsnių */
+  var seCache = {};
+  function seGet(key, path) {
+    return fetch("https://api.stackexchange.com/2.3" + path + (path.indexOf("?") < 0 ? "?" : "&") + "site=" + encodeURIComponent(codeOf(key)) + "&filter=" + encodeURIComponent(SE_FILTER))
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (j.error_id) { var e = new Error(j.error_message || j.error_name); if (j.error_id === 502 || j.error_name === "throttle_violation") e.quota = true; throw e; }
+        (j.items || []).forEach(function (q) { if (q.question_id) seCache[key + "|" + q.question_id] = q; });
+        return j.items || [];
+      });
+  }
+  function sePage(key, q) {
+    var ans = (q.answers || []).slice().sort(function (a, b) { return (b.is_accepted ? 1 : 0) - (a.is_accepted ? 1 : 0) || b.score - a.score; });
+    var html = q.body + ans.map(function (a) { return "<h2>" + (a.is_accepted ? "✔ Priimtas atsakymas" : "Atsakymas") + " (" + a.score + ")</h2>" + a.body; }).join("") +
+      (ans.length ? "" : "<p><i>Atsakymų dar nėra.</i></p>");
+    return { title: String(q.question_id), name: unesc(q.title), html: html, url: siteBase(key) + "/questions/" + q.question_id };
+  }
+  var WH_WORDS = ("water food dog cat baby money car phone computer garden house hair skin paint cook clean sleep friend love school job game music draw write " +
+    "health fitness run travel wedding party gift fish bird horse plant tree flower bake bread cake chicken rice pasta egg coffee tea wine beer shoe shirt dress " +
+    "makeup nail teeth eye ear heart stress anxiety study exam math science history art craft paper wood metal glass fire camp bike boat swim ball dance sing " +
+    "guitar piano photo video email password internet windows android iphone excel word social family parent child teen kid relationship date breakup talk " +
+    "speak learn language english spanish money budget save invest tax business resume interview sell buy rent move room kitchen bathroom bed floor wall " +
+    "window door roof car tire oil battery light lamp ice snow rain summer winter christmas halloween birthday holiday poem story book read letter card").split(" ");
+  function fetchPage(key, id) {
+    var p = projOf(key);
+    if (p === "devto") {
+      var path = /^\d+$/.test(id) ? id : String(id).replace(/^(https?:\/\/)?dev\.to\//, "").split("/").slice(0, 2).map(encodeURIComponent).join("/");
+      return getJson("https://dev.to/api/articles/" + path).then(function (j) {
+        return { title: String(j.id), name: j.title, url: j.url, html: (j.cover_image ? '<p><img src="' + esc(j.cover_image) + '" alt=""></p>' : "") + (j.body_html || "") };
+      });
+    }
+    if (p === "stackexchange") {
+      var c = seCache[key + "|" + id];
+      if (c) return Promise.resolve(sePage(key, c));
+      if (!/^\d+$/.test(id)) return Promise.reject(missing());
+      return seGet(key, "/questions/" + id).then(function (items) { if (!items.length) throw missing(); return sePage(key, items[0]); });
+    }
+    return api({ action: "parse", redirects: 1, prop: "text", disableeditsection: 1, disabletoc: 1, page: id }).then(function (j) {
+      if (j.error) throw missing(j.error.info || j.error.code);
+      var t = j.parse.title;
+      return { title: t, name: t, html: j.parse.text, url: p === "wikihow" ? siteBase(key) + "/" + encodeURIComponent(t.replace(/ /g, "-")) : siteBase(key) + "/wiki/" + encodeURIComponent(t.replace(/ /g, "_")) };
+    });
+  }
+  function randomIds(key) {
+    var p = projOf(key);
+    if (p === "wikihow")          // wikiHow API atsitiktinių neduoda: ieškoma pagal atsitiktinį žodį ir imama iš 200 rastų
+      return getJson(apiUrl(key) + "&action=app&subcmd=search&num=200&q=" + encodeURIComponent(WH_WORDS[Math.floor(Math.random() * WH_WORDS.length)]))
+        .then(function (j) { return shuffle(((j.app || {}).articles || []).map(function (a) { return a.title; })).slice(0, 20); });
+    if (p === "devto") {          // DEV: atsitiktiniai numeriai iki naujausio straipsnio (maždaug pusė jų – ištrinti ar juodraščiai, tada imamas kitas)
+      var max = S.devMax && Date.now() - S.devMax.ts < 86400000 ? Promise.resolve(S.devMax.id)
+        : getJson("https://dev.to/api/articles/latest?per_page=1").then(function (j) { S.devMax = { id: j[0].id, ts: Date.now() }; return j[0].id; });
+      return max.then(function (m) { var a = []; for (var i = 0; i < 20; i++) a.push(String(1 + Math.floor(Math.random() * m))); return a; });
+    }
+    if (p === "stackexchange") {  // nuo atsitiktinės datos tarp svetainės sukūrimo ir šiandien – 20 klausimų iš eilės
+      var from = SE_LAUNCH[key] || 1217540572, now = Math.floor(Date.now() / 1000), t = from + Math.floor(Math.random() * (now - from));
+      return seGet(key, "/questions?pagesize=20&order=asc&sort=creation&fromdate=" + t).then(function (items) { return shuffle(items.map(function (q) { return String(q.question_id); })); });
+    }
+    return api({ action: "query", list: "random", rnnamespace: 0, rnlimit: 20 }).then(function (j) { return j.query.random.map(function (x) { return x.title; }); });
+  }
+  /* paieška: [{ id, name }] */
+  function searchSite(key, q, n) {
+    var p = projOf(key);
+    if (p === "wikihow") return getJson(apiUrl(key) + "&action=app&subcmd=search&num=" + n + "&q=" + encodeURIComponent(q)).then(function (j) { return ((j.app || {}).articles || []).map(function (a) { return { id: a.title, name: a.title }; }); });
+    if (p === "stackexchange") return seGet(key, "/search/advanced?order=desc&sort=relevance&pagesize=" + n + "&q=" + encodeURIComponent(q)).then(function (items) { return items.map(function (x) { return { id: String(x.question_id), name: unesc(x.title) }; }); });
+    if (p === "devto") return Promise.resolve([]);
+    return api({ action: "opensearch", search: q, limit: n, namespace: 0 }).then(function (j) { return (j[1] || []).map(function (t) { return { id: t, name: t }; }); });
+  }
+
   function load(title, random, y) {
     if (loading) return;
     if (isGone(title)) { clearTimeout(retryTimer); if (random) randomArticle(); else showMissing(title); return; }
@@ -1683,18 +1823,17 @@
     resetPage(); $("title").textContent = "…";
     body.innerHTML = '<div class="msg">Kraunama…</div>';
     var my = ++seq;
-    api({ action: "parse", redirects: 1, prop: "text", disableeditsection: 1, disabletoc: 1, page: title }).then(function (j) {
+    fetchPage(S.lang, title).then(function (page) {
       if (my !== seq) return;                       // tuo tarpu pakeista kalba: senas atsakymas nebereikalingas
-      if (j.error) { var no = new Error(j.error.info || j.error.code); no.missing = true; throw no; }
       backoff = 0;
-      var t = j.parse.title;
+      var t = page.title;
       if (isGone(t)) { loading = false; if (random) randomArticle(); else showMissing(title); return; }      // kitas pavadinimas, vedantis į jau sunaikintą straipsnį
-      var html = clean(j.parse.text);
+      var html = clean(page.html);
       $("article").dir = langDir(S.lang);
-      $("title").textContent = t;
+      $("title").textContent = page.name;
       body.innerHTML = "";
       while (html.firstChild) body.appendChild(document.adoptNode(html.firstChild));
-      current = { title: t, done: false };
+      current = { title: t, name: page.name, url: page.url, done: false };
       (S.last || (S.last = {}))[S.lang] = t;          // šis straipsnis atsidarys ir perkrovus puslapį
       if (S.ended) delete S.ended[S.lang];
       if (window.matchMedia("(max-width: 900px)").matches) wrapWide();
@@ -1705,17 +1844,23 @@
     }).catch(function (e) {
       if (my !== seq) return;
       loading = false;
+      if (e.missing && random) return randomArticle();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
       if (e.missing) {
         body.innerHTML = '<div class="msg">Tokio straipsnio nėra.<br><small></small><br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
         body.querySelector("small").textContent = e.message; $("retry").onclick = randomArticle;
-      } else failed(function () { load(title, random); });
+      } else failed(function () { load(title, random); }, e.quota);
     });
   }
 
   /* svetainės riboja, kiek užklausų galima siųsti iš eilės. Nepavykus laukiama (10, 20, 40, daugiausia 60 s) ir bandoma dar kartą pačiam. */
   var retryTimer = 0, backoff = 0, queue = [], seq = 0;
-  function failed(again) {
+  function failed(again, quota) {
     save(); current = null;
+    if (quota) {
+      body.innerHTML = '<div class="msg">Stack Exchange šiandien daugiau užklausų iš šio interneto adreso nebeleidžia (apie 300 per parą).<br>Pabandyk rytoj arba pasirink kitą šaltinį viršuje.<br><br><button class="primary" id="retry">Bandyti dar kartą</button></div>';
+      $("retry").onclick = again;
+      return;
+    }
     backoff = Math.min(60, backoff ? backoff * 2 : 10);
     var left_s = backoff;
     body.innerHTML = '<div class="msg">' + project(projOf(S.lang)).name + ' laikinai neatsako (nėra interneto arba per daug užklausų iš eilės).<br>Bandysiu dar kartą po <span id="cd"></span> s.<br><br><button class="primary" id="retry">Bandyti dabar</button></div>';
@@ -1735,13 +1880,13 @@
     if (queue.length) return load(queue.shift(), true);
     loading = true;
     var my = ++seq;
-    api({ action: "query", list: "random", rnnamespace: 0, rnlimit: 20 }).then(function (j) {
+    randomIds(S.lang).then(function (ids) {
       if (my !== seq) return;
-      loading = false; queue = j.query.random.map(function (x) { return x.title; }).filter(function (t) { return !isGone(t); });
+      loading = false; queue = ids.filter(function (t) { return !isGone(t); });
       if (queue.length) load(queue.shift(), true);
-      else if (S.exact[S.lang] && S.exact[S.lang].n <= SMALL) lastArticles();                                                    // maža Vikipedija: likę straipsniai randami iš visų sąrašo
+      else if (isMW(projOf(S.lang)) && S.exact[S.lang] && S.exact[S.lang].n <= SMALL) lastArticles();                                                    // maža Vikipedija: likę straipsniai randami iš visų sąrašo
       else retryTimer = setTimeout(randomArticle, 5000);          // visi 20 jau sunaikinti: imami kiti
-    }).catch(function () { if (my !== seq) return; loading = false; failed(randomArticle); });
+    }).catch(function (e) { if (my !== seq) return; loading = false; failed(randomArticle, e && e.quota); });
   }
   /* mažoje Vikipedijoje atsitiktinė paieška beveik nebeduoda nesunaikintų, todėl imama iš visų puslapių sąrašo; nieko nelikus – pabaiga */
   function lastArticles() {
@@ -1774,7 +1919,7 @@
   if (!S.counting) S.counting = {};
   for (var xl in S.exact) if (S.exact[xl].art == null) delete S.exact[xl];          // ankstesnės versijos įrašai (be oficialaus skaičiaus) skaičiuojami iš naujo
   function cnt(l) {
-    var ex = S.exact && S.exact[l], off = (S.counts && S.counts[l]) || FANDOM_N[l];       // neaplankytos Fandom wiki – skaičius iš sąrašo
+    var ex = S.exact && S.exact[l], off = (S.counts && S.counts[l]) || FANDOM_N[l] || EXT_N[l];       // neaplankytos Fandom wiki – skaičius iš sąrašo
     if (!ex) return off || 0;
     return Math.max(0, ex.n + (off ? off - ex.art : 0));
   }
@@ -1824,7 +1969,7 @@
   }
   /* foninis skaičiavimas: imama seniausiai atnaujinta kalba (dar nė karto neskaičiuotos – pirmos; tarp jų pirmiau pradėtos, tada mažesnės) */
   function bgNext() {
-    if (bgLang) return;
+    if (bgLang || !isMW(projOf(S.lang))) return;
     var cand = langList().map(function (x) { return x[0]; }).filter(function (l) { return l !== S.lang && S.counts[l] && needsCount(l); });
     if (!cand.length) return;
     cand.sort(function (a, b) {
@@ -1858,6 +2003,16 @@
   function loadCount() {
     var l = S.lang;
     showStats();
+    if (projOf(l) === "stackexchange") {          // tikslus klausimų skaičius – ne dažniau kaip kartą per parą (dėl užklausų ribos)
+      var at = (S.seTs || (S.seTs = {}))[l];
+      if (at && Date.now() - at < 86400000) return;
+      fetch("https://api.stackexchange.com/2.3/info?site=" + encodeURIComponent(codeOf(l))).then(function (r) { return r.json(); }).then(function (j) {
+        var n = j.items && j.items[0] && j.items[0].total_questions;
+        if (n) { S.counts[l] = n; S.seTs[l] = Date.now(); save(); showStats(); }
+      }).catch(function () {});
+      return;
+    }
+    if (!isMW(projOf(l))) return;
     var fandom = projOf(l) === "fandom";
     api({ action: "query", meta: "siteinfo", siprop: fandom ? "statistics|general" : "statistics" }).then(function (j) {
       if (l !== S.lang) return;
@@ -1887,6 +2042,9 @@
       Object.keys(S.fandoms).forEach(function (k) { if (!names[k]) names[k] = S.fandoms[k].name || codeOf(k); });
       return Object.keys(names).map(function (k) { return [k, names[k], names[k], (S.fandoms[k] || {}).dir || (RTL.test(langCode(k)) ? "rtl" : "ltr")]; });
     }
+    if (proj === "wikihow") return [["wikihow:en", "English", "anglų", "ltr"]];
+    if (proj === "devto") return [["devto:en", "DEV Community", "DEV Community", "ltr"]];
+    if (proj === "stackexchange") return SE.map(function (x) { return ["stackexchange:" + x[0], x[1], x[1], "ltr"]; });
     var base = S.langs && S.langs.list && S.langs.list.length ? S.langs.list : LANGS_FALLBACK;
     return base.map(function (l) { var c = (l[4] || { wikipedia: l[0] })[proj]; return c ? [keyOf(proj, c), l[1], l[2], l[3]] : null; }).filter(Boolean);       // senas sąrašas (be l[4]) – tik Vikipedijos
   }
@@ -1896,9 +2054,9 @@
   function siteName(key) {
     var l = siteEntry(key);
     if (!l) return codeOf(key);
-    return projOf(key) === "fandom" ? l[1] : l[2].charAt(0).toUpperCase() + l[2].slice(1);
+    return named(projOf(key)) ? l[1] : l[2].charAt(0).toUpperCase() + l[2].slice(1);
   }
-  function siteTitle(key) { return projOf(key) === "fandom" ? siteName(key) : project(projOf(key)).name + " (" + siteName(key) + ")"; }
+  function siteTitle(key) { return named(projOf(key)) ? siteName(key) : project(projOf(key)).name + " (" + siteName(key) + ")"; }
   /* kiek procentų tos kalbos Vikipedijos jau sunaikinta */
   function donePct(code) {
     var g = Object.keys(S.gone[code] || {}).length, n = cnt(code), ap = isExact(code) ? "" : "≈";       // ≈ – kalba dar nesuskaičiuota tiksliai
@@ -1910,22 +2068,27 @@
   }
   /* savas išskleidžiamas sąrašas (paprastame <select> juostų nupiešti negalima): straipsnių skaičius ir žalia sunaikintos dalies juosta */
   var langSig = "";
+  var EXT_NOTE = {
+    wikihow: "wikiHow – tik anglų kalba: kitų kalbų wikiHow neleidžia gauti atsitiktinių straipsnių. Straipsnių skaičius apytikslis (pagal svetainės žemėlapį).",
+    devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Straipsnių skaičius apytikslis.",
+    stackexchange: "Kiekvienas klausimas su visais atsakymais – vienas straipsnis. Stack Exchange iš vieno interneto adreso leidžia apie 300 užklausų per parą (vienos užklausos užtenka 20 atsitiktinių klausimų)."
+  };
   function langName(l) { var local = l[2].charAt(0).toUpperCase() + l[2].slice(1); return local + (l[1].toLowerCase() !== l[2].toLowerCase() ? " – " + l[1] : ""); }
   function played(code) { return Object.keys(S.gone[code] || {}).length; }
   function isFull(code) { var n = cnt(code); return isExact(code) && !!n && played(code) >= n; }       // sunaikinti visi tos kalbos straipsniai (tik tiksliai suskaičiuotose)
   function buildLangs() {
-    var list = langList().slice(), fandom = projOf(S.lang) === "fandom";
+    var list = langList().slice(), proj = projOf(S.lang), fandom = proj === "fandom", own = named(proj);
     if (!list.some(function (l) { return l[0] === S.lang; })) list.push([S.lang, codeOf(S.lang), codeOf(S.lang), "ltr"]);
     var mine = list.filter(function (l) { return l[0] === S.lang; })[0];
     var label = langName(mine).split(" – ")[0] + " · " + donePct(S.lang) + " ▾";
-    if ($("lang").textContent !== label) { $("lang").textContent = label; $("lang").title = fandom ? "Fandom wiki" : "Kalba"; }
+    if ($("lang").textContent !== label) { $("lang").textContent = label; $("lang").title = fandom ? "Fandom wiki" : own ? "Svetainė" : "Kalba"; }
     if ($("langPanel").hidden) return;
     var find = $("langFind").value.trim().toLowerCase();
-    $("langFind").placeholder = fandom ? "Ieškoti ar pridėti wiki (pvz. harrypotter)…" : "Ieškoti kalbos…";
+    $("langFind").placeholder = fandom ? "Ieškoti ar pridėti wiki (pvz. harrypotter)…" : own ? "Ieškoti svetainės…" : "Ieškoti kalbos…";
     var when = function (t) { var d = new Date(t), p = function (x) { return (x < 10 ? "0" : "") + x; }; return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); };
     var bc = bgLang && S.counting[bgLang], bn = bgLang && langList().filter(function (x) { return x[0] === bgLang; })[0];
     var ready = langList().filter(function (x) { return S.exact[x[0]]; }).length;
-    $("langNote").textContent = fandom
+    $("langNote").textContent = EXT_NOTE[proj] ? EXT_NOTE[proj] : fandom
       ? "Įrašyk bet kurios Fandom wiki pavadinimą ar adresą (pvz. harrypotter arba harrypotter.fandom.com/lt) ir spausk Enter – ji bus pridėta. Sąraše – " + FANDOM.length.toLocaleString("lt-LT") + " veikiančių wiki; jų straipsnių skaičiai apytiksliai (patikrinta 2026-11-29)."
       : (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
         " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
@@ -1941,7 +2104,7 @@
     })(byName);
     var done = list.filter(function (l) { return isFull(l[0]); }), open = list.filter(function (l) { return !isFull(l[0]); });       // užbaigtos – pačioje apačioje
     /* žaistos kalbos lieka bendrame sąraše; atskirai – tik 100 % užbaigtos (atsiradus naujų straipsnių jos grįžta atgal) */
-    [[(find ? "Rasta" : fandom ? "Visos wiki" : "Visos kalbos") + " (" + open.length + ")", open.sort(byName)],
+    [[(find ? "Rasta" : fandom ? "Visos wiki" : own ? "Visos svetainės" : "Visos kalbos") + " (" + open.length + ")", open.sort(byName)],
      ["Užbaigtos (" + done.length + ")", done.sort(byName)]].forEach(function (g) {
       if (!g[1].length) return;
       var head = document.createElement("div"); head.className = "lgroup"; head.textContent = g[0]; box.appendChild(head);
@@ -1953,7 +2116,7 @@
       add.onclick = function () { addFandom($("langFind").value); };
       box.appendChild(add);
     }
-    if (!box.firstChild) box.textContent = fandom ? "Tokios wiki nėra. Įrašyk jos pavadinimą (be tarpų) arba adresą." : "Tokios kalbos nėra.";
+    if (!box.firstChild) box.textContent = fandom ? "Tokios wiki nėra. Įrašyk jos pavadinimą (be tarpų) arba adresą." : own ? "Tokios svetainės nėra." : "Tokios kalbos nėra.";
     box.scrollTop = top;
   }
   /* kalbos sunkumas pagal raštą: kiek gyvybių vidutiniškai turi viena raidė (Unicode numeris), sprendžiant iš kalbos pavadinimo ta kalba.
@@ -2027,11 +2190,11 @@
     if ($("projPanel").hidden) return;
     var box = $("projList"); box.textContent = "";
     PROJECTS.forEach(function (x) {
-      var row = document.createElement("button"), sites = langList(x.id).length, t = totals(x.id), here = x.id === "fandom" ? null : siteEntry(keyOf(x.id, langCode(S.lang)));
+      var row = document.createElement("button"), sites = langList(x.id).length, t = totals(x.id), here = x.own ? null : siteEntry(keyOf(x.id, langCode(S.lang)));
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
       row.type = "button"; row.className = "prow" + (x.id === p.id ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
-      el("small", (x.id === "fandom" ? sites + " wiki" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
+      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : x.id === "devto" ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
       el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
         (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
@@ -2048,7 +2211,7 @@
     openProj(false);
     if (id === projOf(S.lang)) return;
     var last = S.projLast || {}, was = last[id], list = langList(id);
-    var lc = projOf(S.lang) === "fandom" ? langCode(last.wikipedia || "lt") : langCode(S.lang);      // iš Fandom (beveik visos angliškos) – žaidėjo Vikipedijos kalba
+    var lc = project(projOf(S.lang)).own ? langCode(last.wikipedia || "lt") : langCode(S.lang);      // iš Fandom (beveik visos angliškos) – žaidėjo Vikipedijos kalba
     var pick = function (code) { return list.filter(function (l) { return codeOf(l[0]) === code; })[0]; };
     var to = (was && siteEntry(was)) || pick(lc) || pick("en") || list[0];
     if (!to) return;
@@ -2222,7 +2385,7 @@
   function parseSave(text) {
     var f = null;
     try { f = JSON.parse(text); } catch (e) {}
-    if (!f || f.game !== "wikitrintukas" || f.key !== KEY || !f.data || typeof f.data.total !== "number" || !/^[a-z0-9:\/-]+$/.test(f.data.lang)) {
+    if (!f || f.game !== "wikitrintukas" || f.key !== KEY || !f.data || typeof f.data.total !== "number" || !/^[a-z0-9:\/.-]+$/.test(f.data.lang)) {
       var bad = new Error("Tai ne Wiki trintuko progreso failas."); bad.foreign = true; throw bad;
     }
     return f;
@@ -2450,7 +2613,7 @@
   function render() {
     showStarted(); drawStats(); showTotal(); showGhTime();
     /* viršuje visada matyti, kuris straipsnis trinamas (jo pavadinimas pačiame puslapyje ištrinamas pirmas) */
-    var name = current ? current.title : "–", label = current && current.done ? "Sunaikinta" : "Dabar trinama";
+    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : "Dabar trinama";
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
     $("orig").disabled = !current;
@@ -2535,7 +2698,7 @@
   $("more").onclick = function () { openDrawer(!$("side").classList.contains("open")); };
   $("rnd").onclick = randomArticle;
   $("orig").onclick = function () {
-    if (current) window.open(siteBase(S.lang) + "/wiki/" + encodeURIComponent(current.title.replace(/ /g, "_")), "_blank", "noopener");
+    if (current) window.open(current.url || siteBase(S.lang) + "/wiki/" + encodeURIComponent(current.title.replace(/ /g, "_")), "_blank", "noopener");
   };
   $("proj").onclick = function () { openProj($("projPanel").hidden); };
   delete S.follow;
@@ -2573,17 +2736,33 @@
       if (!e.target.closest("header, aside")) e.stopPropagation();
     });
   }, true);
-  var st;
+  var st, hitIds = {};
   $("q").addEventListener("input", function () {
-    var v = this.value.trim(); clearTimeout(st);
-    if (v.length < 2) return;
+    var v = this.value.trim(), key = S.lang; clearTimeout(st);
+    if (v.length < 2 || /^(devto|stackexchange)$/.test(projOf(key))) return;        // Stack Exchange – tik paspaudus Enter (dėl užklausų ribos); DEV paieškos neturi
     st = setTimeout(function () {
-      api({ action: "opensearch", search: v, limit: 15, namespace: 0 }).then(function (j) {
-        $("hits").innerHTML = ""; (j[1] || []).filter(function (t) { return !isGone(t); }).slice(0, 8).forEach(function (t) { var o = document.createElement("option"); o.value = t; $("hits").appendChild(o); });
+      searchSite(key, v, 15).then(function (hits) {
+        if (key !== S.lang) return;
+        $("hits").innerHTML = ""; hitIds = {};
+        hits.filter(function (h) { return !isGone(h.id); }).slice(0, 8).forEach(function (h) { var o = document.createElement("option"); o.value = h.name; hitIds[h.name] = h.id; $("hits").appendChild(o); });
       }).catch(function () {});
     }, 300);
   });
-  $("searchForm").onsubmit = function (e) { e.preventDefault(); var v = $("q").value.trim(); if (v) { load(v); $("q").value = ""; $("q").blur(); } };
+  /* įrašytas pavadinimas, adresas ar numeris: DEV – numeris arba adresas (dev.to/vardas/straipsnis); Stack Exchange – numeris, adresas arba paieška */
+  $("searchForm").onsubmit = function (e) {
+    e.preventDefault();
+    var v = $("q").value.trim(), p = projOf(S.lang), key = S.lang;
+    if (!v) return;
+    $("q").value = ""; $("q").blur();
+    if (hitIds[v]) return load(hitIds[v]);
+    if (p === "stackexchange") {
+      var m = /\/questions\/(\d+)/.exec(v) || /^(\d+)$/.exec(v);
+      if (m) return load(m[1]);
+      return searchSite(key, v, 5).then(function (hits) { if (key !== S.lang) return; if (hits.length) load(hits[0].id); else alert("Nieko nerasta: " + v); }, function (e) { alert(e.quota ? "Stack Exchange šiandien daugiau užklausų nebeleidžia." : "Paieška nepavyko."); });
+    }
+    if (p === "devto" && !/^\d+$/.test(v) && !/dev\.to\/[^\/]+\/./.test(v)) return alert("DEV paieškos neturi: įrašyk straipsnio adresą (dev.to/…) arba numerį.");
+    load(v);
+  };
 
   buildShop(); render(); loadCount(); fetchLangs(); fetchCounts(); startFile(); ghCheck();
   $("ghToken").onkeydown = $("ghRepo").onkeydown = function (e) { if (e.key === "Enter") ghConnect(); };
