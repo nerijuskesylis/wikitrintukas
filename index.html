@@ -446,7 +446,14 @@
       var name = project(projOf(x.lang)).icon + " " + siteName(x.lang);
       n.textContent = x.p.t; n.dir = "auto"; lg.textContent = name; pc.textContent = x.p.pct.toFixed(1) + " %"; b.title = "Tęsti: " + x.p.t + " (" + siteTitle(x.lang) + ")";
       b.appendChild(n); b.appendChild(lg); b.appendChild(pc);
-      b.onclick = function () { openDrawer(false); if (x.lang !== S.lang) switchLang(x.lang); load(x.p.t); };
+      b.onclick = function () {
+        openDrawer(false);
+        /* įsimenama, kur buvo trinama, kad sunaikinus šį straipsnį būtų grąžinta atgal */
+        if (current && !current.done && !(x.lang === S.lang && norm(current.title) === norm(x.p.t)))
+          S.back = { l: S.lang, t: current.title, y: Math.round(window.scrollY), to: x.lang, tt: norm(x.p.t) };
+        if (x.lang !== S.lang) switchLang(x.lang);
+        load(x.p.t);
+      };
       $("started").appendChild(b);
     });
   }
@@ -1584,9 +1591,17 @@
     var r = reward(full);
     S.money += r.lang + r.total + r.count;
     (S.ended || (S.ended = {}))[S.lang] = { t: current.title, full: full, reward: r };       // kad langas liktų ir perkrovus puslapį
+    var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
+    S.back = null;
     save();
-    showEnded(S.ended[S.lang]);
+    showEnded(S.ended[S.lang], back);
     render(); showStats();
+  }
+  /* grįžimas į straipsnį (ir jo vietą), iš kurio buvo atidarytas pradėtas straipsnis */
+  function goBack(b) {
+    if (loading) return;
+    if (b.l !== S.lang) switchLang(b.l);
+    load(b.t, false, b.y);
   }
   /* premija už sunaikintą straipsnį (visi dydžiai įskaito ir šį straipsnį):
      base × kalbos užbaigimas + base × bendras visų Vikipedijų užbaigimas + 100 × sunaikintų straipsnių skaičius.
@@ -1622,12 +1637,26 @@
        ["sunaikinti straipsniai", r.count]].map(function (x) { return "<br>" + x[0] + " +" + num(x[1]); }).join("");
   }
   /* sunaikinimo langas; naujas straipsnis prasideda tik paspaudus mygtuką (ar pasirinkus kitą straipsnį) */
-  function showEnded(x) {
+  function showEnded(x, back) {
     resetPage(); $("title").textContent = ""; $("title").hidden = true;
     body.innerHTML = '<div class="msg"><b>Straipsnis sunaikintas!</b>' + (x.full ? fmt(x.full) + ' gyvybių' : '') +
       (x.reward ? rewardText(x.reward) : '') +
-      '<br><br><button class="primary" id="next">Kitas straipsnis</button></div>';
+      '<br><br><button class="primary" id="next">Kitas straipsnis</button>' + (back ? '<br><small id="backNote"></small>' : '') + '</div>';
     $("next").onclick = randomArticle;
+    if (!back) return;
+    var btn = $("next"), note = $("backNote"), secs = 3, me = current;
+    btn.textContent = "↩ Grįžti: " + back.t;
+    btn.onclick = function () { clearTimeout(timer); goBack(back); };
+    var other = document.createElement("button"); other.textContent = "Kitas straipsnis";
+    other.style.marginLeft = "8px"; other.onclick = function () { clearTimeout(timer); randomArticle(); };
+    btn.after(other);
+    var timer;
+    (function tick() {
+      if (current !== me || !document.body.contains(note)) return;         // jau pasirinkta kas kita
+      if (secs <= 0) return goBack(back);
+      note.textContent = "Grįžtama po " + secs-- + " s…";
+      timer = setTimeout(tick, 1000);
+    })();
   }
 
   /* sunaikintas straipsnis atrodo taip, lyg jo niekada nebūtų buvę */
@@ -1647,7 +1676,7 @@
     });
   }
 
-  function load(title, random) {
+  function load(title, random, y) {
     if (loading) return;
     if (isGone(title)) { clearTimeout(retryTimer); if (random) randomArticle(); else showMissing(title); return; }
     save(); clearTimeout(retryTimer); loading = true; current = null; items = []; left = full = 0; hover = null;      // pirma įsimenama, kiek ištrinta ankstesniame straipsnyje
@@ -1669,8 +1698,9 @@
       (S.last || (S.last = {}))[S.lang] = t;          // šis straipsnis atsidarys ir perkrovus puslapį
       if (S.ended) delete S.ended[S.lang];
       if (window.matchMedia("(max-width: 900px)").matches) wrapWide();
+      if (S.back && !(S.back.to === S.lang && S.back.tt === norm(t))) S.back = null;      // nuėjus prie kito straipsnio grįžimas pamirštamas
       collect(); restore(t);
-      window.scrollTo(0, 0);
+      window.scrollTo(0, y || 0);
       loading = false; save(); render();
     }).catch(function (e) {
       if (my !== seq) return;
