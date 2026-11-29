@@ -35,6 +35,9 @@
   /* straipsnis (wiki išvaizda) */
   #article { min-width:0; padding-top:14px; overflow-wrap:break-word; user-select:none; }
   .w, .wimg, .wbul, .wline, .wbox { cursor:pointer; }
+  /* žaidime tekstas nežymimas: telefone ilgas paspaudimas neatveria „Copy / Select all / Web search“ meniu (paieškos laukeliuose – galima) */
+  body { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  input, textarea, [contenteditable] { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
   #article .wbox.hov { outline:2px dashed var(--link); outline-offset:-2px; }
   #article .bare { border-color:transparent !important; background:transparent !important; box-shadow:none !important; cursor:default; }
   #article .wthin:not(.bare)::before { content:""; position:absolute; left:0; right:0; top:-4px; bottom:-4px; }
@@ -2666,6 +2669,8 @@
   });
   $("article").addEventListener("contextmenu", function (ev) { if (holding) ev.preventDefault(); });      // ilgas paspaudimas telefone neatveria meniu
   document.addEventListener("mousedown", function (ev) { if (!ev.target.closest("header, #side, input")) ev.preventDefault(); });     // laikymas nepažymi teksto
+  /* telefone ilgas paspaudimas straipsnyje (trynimas laikant) neatveria naršyklės meniu */
+  document.addEventListener("contextmenu", function (ev) { if (ev.target.closest && ev.target.closest("#article")) ev.preventDefault(); });
   $("article").addEventListener("mousemove", function (ev) {
     mouseX = ev.clientX; mouseY = ev.clientY;
     var it = itemUnder(ev);
