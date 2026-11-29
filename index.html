@@ -261,7 +261,9 @@
     #article { overflow-x:auto; }
     .wscroll { overflow-x:auto; clear:both; }                  /* plati lentelė slenka pati, o ne visas straipsnis */
     #body .infobox, #body .portable-infobox, #body figure, #body figure.mw-halign-left, #body .thumb.tright, #body .thumb.tleft, #body .tright, #body .tleft { float:none; margin:0 auto 12px; }
-    #body table, #body div[style*="float: right"], #body div[style*="float:right"] { float:none !important; }      /* Vikipedija dalį jų padeda į šoną savo stiliumi */
+    #body table, #body div[style*="float"] { float:none !important; }
+    /* maketo lentelės (ne duomenų) telefone išdėstomos stulpeliu: kitaip šalia sugrūsti siauri stulpeliai */
+    #body table:not(.wikitable):not(.infobox):not(.sortable) > tbody > tr > td { display:block; width:auto !important; }      /* Vikipedija dalį jų padeda į šoną savo stiliumi */
     #side { position:fixed; z-index:9; left:0; right:0; top:auto; bottom:0; max-height:75vh; max-height:75dvh; overflow:auto; overscroll-behavior:contain; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--line); box-shadow:0 -4px 16px rgba(0,0,0,.15); }
     #side .box { padding:8px 10px; margin-bottom:8px; }
     #more { display:block; width:100%; margin-bottom:8px; }
@@ -1375,6 +1377,10 @@
       }
       if (el.tagName === "A") el.removeAttribute("href"), el.classList.add("lnk");
       if (el.id === "title" || el.id === "body") el.removeAttribute("id");
+      /* vidinės slenkamos dėžutės (fiksuotas aukštis + slinktis) išskleidžiamos: taikiniai jose būtų paslėpti, o telefone tektų slinkti mažame langelyje */
+      var st = el.getAttribute("style");
+      if (st && /overflow[-xy]*\s*:\s*(auto|scroll)/i.test(st))
+        el.setAttribute("style", st.replace(/(^|;)\s*(max-height|height|overflow[-xy]*)\s*:[^;]*/gi, "$1"));
     });
     return doc.body;
   }
