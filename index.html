@@ -54,7 +54,8 @@
   /* kai rėmelyje nebelieka nė vieno taikinio, dingsta ir jis pats: linijos, fonas, lentelės kraštai, sąrašo taškai */
   #article .dead, #article .dead::before, #article .dead::after { visibility:hidden !important; border-color:transparent !important; background:transparent !important; box-shadow:none !important; outline-color:transparent !important; }
   hr.wimg { height:5px; border:0; border-top:1px solid var(--line); }
-  #article .folded { display:none !important; }     /* nustatymas „Sutraukti į viršų“: visiškai ištrintas blokas nebeužima vietos */
+  #article .folded { display:none !important; }
+  #article .shrunk { height:auto !important; min-height:0 !important; vertical-align:top; }     /* nustatymas „Sutraukti į viršų“: visiškai ištrintas blokas nebeužima vietos */
   .w.dmg { background-image:linear-gradient(90deg, #1d4ed8 var(--hp), #c7d2fe var(--hp)); background-size:100% 3px; background-position:0 100%; background-repeat:no-repeat; }
   .w .x { visibility:hidden; font-style:inherit; }
   /* gyvybių juostos: #hpbar – po pele, #wbar – ties taikiniu, kurį trina darbininkai */
@@ -1529,27 +1530,33 @@
     var t = $("title"); t.hidden = false; t.removeAttribute("style"); t.classList.remove("dead", "folded"); body.classList.remove("dead");
   }
   /* ---------- sutraukimas į viršų (nustatymas S.collapse) ----------
-     Paslepiami tik visiškai ištrinti blokai (pastraipa, antraštė, sąrašo punktas, lentelės eilutė, didelė nuotrauka); žodžiai ir langeliai lieka vietoje.
-     Dar neištrintas rėmelis niekada nemažinamas: nieko neslepiama jo viduje, taip pat lentelėje (ar flex, grid bloke), kurioje yra tokių rėmelių,
-     nes paslėpus gretimą turinį sumažėtų ir rėmelis. */
+     Paslepiama viskas, kas visiškai ištrinta: žodžiai, nuotraukos, pastraipos, sąrašų punktai, lentelių eilutės, rėmeliai,
+     todėl likęs tekstas susiglaudžia, o rėmeliai ir lentelės sumažėja. Lentelės langelis neslepiamas (stulpeliai nepasislinktų),
+     tik jo turinys. Rėmelis su likusiomis gyvybėmis lieka, bet ištrintas jo turinys paslepiamas, todėl jis susitraukia. */
   var foldDirty = true, foldTime = 0;
-  var BLOCKS = /^(block|list-item|flow-root|flex|grid|table|table-row|table-row-group|table-header-group|table-footer-group|table-caption)$/;
-  var SHARED = /^(table|inline-table|flex|inline-flex|grid|inline-grid)$/;
+  var KEEP = /^(table-cell|table-column|table-column-group)$/;
   function liveBox(el) { return !!(el._item && el._item.box && el._item.hp > 0); }
   function foldIn(el) {
-    if (el.classList.contains("folded") || liveBox(el)) return;
-    var it = el._item, display = getComputedStyle(el).display;
+    if (el.classList.contains("folded")) return;
+    var it = el._item;
     var gone = (it ? it.hp <= 0 : el._live === 0) && !el._live;       // ištrinta pats elementas ir viskas, kas jame
-    if (gone && (it && it.size ? it.size.h > 40 : BLOCKS.test(display))) { el.classList.add("folded"); return; }       // mažos nuotraukos (vėliavėlės) lieka, kad eilutė nešokinėtų
-    if (SHARED.test(display) && [].some.call(el.querySelectorAll(".wbox"), liveBox)) return;
+    if (gone && !liveBox(el) && !KEEP.test(getComputedStyle(el).display)) { el.classList.add("folded"); shrinkUp(el); return; }
     [].forEach.call(el.children, foldIn);
+  }
+  /* svetainės nustatytas aukštis (pvz. galerijos langelio 180 px) nebelaikomas, kai jame kas nors paslėpta, kad tuščia vieta neliktų;
+     greta stovinčios kortelės (inline-block) lygiuojamos pagal viršų, o ne pagal paskutinę teksto eilutę */
+  function shrinkUp(el) {
+    for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
+      if (p.classList.contains("shrunk")) continue;
+      if (p.style.height || p.style.minHeight || p.getAttribute("height") || getComputedStyle(p).display === "inline-block") p.classList.add("shrunk");
+    }
   }
   function refold() {
     foldDirty = false; foldTime = Date.now();
     foldIn($("title"));
     [].forEach.call(body.children, foldIn);
   }
-  function unfold() { [].forEach.call(root.querySelectorAll(".folded"), function (el) { el.classList.remove("folded"); }); }
+  function unfold() { [].forEach.call(root.querySelectorAll(".folded, .shrunk"), function (el) { el.classList.remove("folded", "shrunk"); }); }
 
   /* parodo, kiek žodžio liko: raidės po vieną dingsta atsitiktinėse vietose, o po žodžiu lieka gyvybių juostelė; vieta puslapyje išlieka */
   function paint(it) {
