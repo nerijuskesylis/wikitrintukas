@@ -1940,9 +1940,8 @@
       return function (a, b) { var x = cnt(a[0]), y = cnt(b[0]); if (!x !== !y) return x ? -1 : 1; return (sort === "desc" ? y - x : x - y) || name(a, b); };
     })(byName);
     var done = list.filter(function (l) { return isFull(l[0]); }), open = list.filter(function (l) { return !isFull(l[0]); });       // užbaigtos – pačioje apačioje
-    var fresh = open.filter(function (l) { return !played(l[0]); });
-    [["Jau žaistos", open.filter(function (l) { return played(l[0]); }).sort(function (a, b) { return sort === "name" ? played(b[0]) - played(a[0]) || byName(a, b) : byName(a, b); })],
-     [(find ? "Rasta" : fandom ? "Visos wiki" : "Visos kalbos") + " (" + fresh.length + ")", fresh.sort(byName)],
+    /* žaistos kalbos lieka bendrame sąraše; atskirai – tik 100 % užbaigtos (atsiradus naujų straipsnių jos grįžta atgal) */
+    [[(find ? "Rasta" : fandom ? "Visos wiki" : "Visos kalbos") + " (" + open.length + ")", open.sort(byName)],
      ["Užbaigtos (" + done.length + ")", done.sort(byName)]].forEach(function (g) {
       if (!g[1].length) return;
       var head = document.createElement("div"); head.className = "lgroup"; head.textContent = g[0]; box.appendChild(head);
