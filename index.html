@@ -302,7 +302,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v44 · atnaujinta 2026-11-30 08:25</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v45 · atnaujinta 2026-11-30 09:12</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1433,6 +1433,11 @@
         if (lazy && (!src || /^data:/i.test(src))) { src = lazy; el.setAttribute("src", src); }       // Fandom tikrą paveikslėlį įkelia tik slenkant
         if (src.indexOf("//") === 0) el.setAttribute("src", "https:" + src);
         else if (src.charAt(0) === "/") el.setAttribute("src", siteHost(S.lang) + src);
+        /* Fandom galerijoje visoms nuotraukoms parašytas tas pats width ir height (pvz. 185 × 185), o tikras rodomas dydis – jos rėmo stiliuje */
+        var frame = el.closest(".gallery-image-wrapper");
+        if (frame && parseInt(frame.style.width, 10) > 0 && parseInt(frame.style.height, 10) > 0) {
+          el.setAttribute("width", parseInt(frame.style.width, 10)); el.setAttribute("height", parseInt(frame.style.height, 10));
+        }
       }
       if (el.tagName === "A") el.removeAttribute("href"), el.classList.add("lnk");
       if (el.id === "title" || el.id === "body") el.removeAttribute("id");
