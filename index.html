@@ -293,7 +293,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v39 · atnaujinta 2026-11-30 07:30</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v40 · atnaujinta 2026-11-30 07:39</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -333,7 +333,7 @@
       <fieldset id="foldSet">
         <legend>Ištrintos vietos</legend>
         <label><input type="checkbox" id="collapse"> ⬆ Sutraukti puslapį į viršų</label>
-        <div class="sub">Ištrinti žodžiai, pastraipos, eilutės ir nuotraukos nebeužima vietos. Dar neištrinti rėmeliai nemažėja: tekstas juose pakyla į viršų, o tuščia vieta lieka apačioje.</div>
+        <div class="sub">Visiškai ištrintos pastraipos, sąrašų punktai, eilutės ir nuotraukos nebeužima vietos (pavieniai žodžiai palieka tarpus). Dar neištrinti rėmeliai nemažėja: tekstas juose pakyla į viršų.</div>
       </fieldset>
       <div id="fileBox">
         <h5>Progreso failas</h5>
@@ -1543,18 +1543,27 @@
     var t = $("title"); t.hidden = false; t.removeAttribute("style"); t.classList.remove("dead", "folded"); body.classList.remove("dead");
   }
   /* ---------- sutraukimas į viršų (nustatymas S.collapse) ----------
-     Paslepiama viskas, kas visiškai ištrinta: žodžiai, nuotraukos, pastraipos, sąrašų punktai, lentelių eilutės, rėmeliai,
-     todėl likęs tekstas pakyla į viršų. Lentelės langelis neslepiamas (stulpeliai nepasislinktų), tik jo turinys.
+     Paslepiami tik visiškai ištrinti blokai: pastraipos, antraštės, sąrašų punktai (su ženklu ar numeriu), lentelių eilutės,
+     rėmeliai ir didelės nuotraukos, todėl likęs tekstas pakyla į viršų. Pavieniai žodžiai neslepiami, kad tekstas nešokinėtų:
+     jų vietoje lieka tarpas, kol neištrinamas visas blokas. Lentelės langelis neslepiamas (stulpeliai nepasislinktų), tik jo turinys.
      Rėmelis su likusiomis gyvybėmis išlaiko savo dydį: tekstas jame kyla į viršų, o tuščia vieta lieka apačioje.
      Ištrynus patį rėmelį, jis susitraukia. */
   var foldDirty = true, foldTime = 0;
-  var KEEP = /^(table-cell|table-column|table-column-group)$/;
+  var BLOCKS = /^(block|list-item|flow-root|flex|grid|table|table-row|table-row-group|table-header-group|table-footer-group|table-caption)$/;
+  /* ar visiškai ištrintą elementą galima paslėpti */
+  function foldable(el) {
+    var it = el._item;
+    if (it && it.word) return false;
+    if (it && it.size) return it.size.h > 40;       // mažos nuotraukos (vėliavėlės, piktogramos) yra eilutės dalis
+    var display = getComputedStyle(el).display;
+    return BLOCKS.test(display) || (display === "inline-block" && /^(LI|DIV|FIGURE)$/.test(el.tagName));       // inline-block – galerijos kortelės
+  }
   function liveBox(el) { return !!(el._item && el._item.box && el._item.hp > 0); }
   function foldIn(el) {
     if (el.classList.contains("folded")) return;
     var it = el._item;
     var gone = (it ? it.hp <= 0 : el._live === 0) && !el._live;       // ištrinta pats elementas ir viskas, kas jame
-    if (gone && !liveBox(el) && !holdsSize(el) && !KEEP.test(getComputedStyle(el).display)) { el.classList.add("folded"); shrinkUp(el); return; }
+    if (gone && !liveBox(el) && !holdsSize(el) && foldable(el)) { el.classList.add("folded"); shrinkUp(el); return; }
     [].forEach.call(el.children, foldIn);
   }
   /* neištrinto nuotraukos rėmo antraštė neslepiama (tik jos žodžiai): jos vieta yra rėmo dalis */
