@@ -179,9 +179,10 @@
   #body .portable-infobox .pi-data { display:flex; gap:8px; padding:3px 4px; border-top:1px solid #eaecf0; }
   #body .portable-infobox .pi-data-label { flex:0 0 38%; margin:0; font-size:13px; font-weight:700; }
   #body .portable-infobox .pi-data-value { flex:1; min-width:0; }
-  #body .wikitable { margin:12px 0; background:var(--soft); font-size:13px; }
-  #body .wikitable th, #body .wikitable td { border:1px solid var(--line); padding:4px 8px; }
-  #body .wikitable th { background:#eaecf0; }
+  /* .article-table ir .fandom-table – Fandom duomenų lentelės: jų išvaizda aprašyta Fandom stiliuose, kurių žaidimas neįkelia */
+  #body .wikitable, #body .article-table, #body .fandom-table { margin:12px 0; background:var(--soft); font-size:13px; }
+  #body .wikitable th, #body .wikitable td, #body .article-table th, #body .article-table td, #body .fandom-table th, #body .fandom-table td { border:1px solid var(--line); padding:4px 8px; }
+  #body .wikitable th, #body .article-table th, #body .fandom-table th { background:#eaecf0; }
   #body figure { margin:6px 0 14px 20px; float:right; clear:right; border:1px solid #c8ccd1; background:var(--soft); padding:3px; display:table; }
   #body figure.mw-halign-left { float:left; margin:6px 20px 14px 0; }
   #body figcaption, #body .thumbcaption, #body .gallerytext, #body .infobox-caption { font-size:12px; line-height:1.4; padding:4px; }
@@ -275,7 +276,7 @@
     #body .infobox, #body .portable-infobox, #body figure, #body figure.mw-halign-left, #body .thumb.tright, #body .thumb.tleft, #body .tright, #body .tleft { float:none; margin:0 auto 12px; }
     #body table, #body div[style*="float"] { float:none !important; }
     /* maketo lentelės (ne duomenų) telefone išdėstomos stulpeliu: kitaip šalia sugrūsti siauri stulpeliai */
-    #body table:not(.wikitable):not(.infobox):not(.sortable) > tbody > tr > td { display:block; width:auto !important; }      /* Vikipedija dalį jų padeda į šoną savo stiliumi */
+    #body table:not(.wikitable):not(.infobox):not(.sortable):not(.article-table):not(.fandom-table) > tbody > tr > td { display:block; width:auto !important; }      /* Vikipedija dalį jų padeda į šoną savo stiliumi */
     /* sava slinkties juosta: plati liečiama sritis, siaura raudona juosta; naršyklės juosta paslepiama */
     html { scrollbar-width:none; }
     html::-webkit-scrollbar { display:none; }
@@ -302,7 +303,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v46 · atnaujinta 2026-11-30 09:51</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v47 · atnaujinta 2026-11-30 09:54</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
