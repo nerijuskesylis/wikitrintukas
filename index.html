@@ -272,7 +272,23 @@
     input[type=search], #ghForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
     .layout { display:block; padding:0 12px 130px; }
     #article { overflow-x:auto; }
-    .wscroll { overflow-x:auto; clear:both; }                  /* plati lentelė slenka pati, o ne visas straipsnis */
+    .wscroll { overflow-x:auto; clear:both; }
+    /* plati duomenų lentelė – kortelėmis (žr. cardify) */
+    #body table.tcards, #body table.tcards > tbody, #body table.tcards > thead, #body table.tcards > tfoot { display:block; width:auto !important; max-width:none; height:auto !important; background:none; border:0; }
+    #body table.tcards > caption { display:block; text-align:left; font-weight:700; margin-bottom:6px; }
+    #body table.tcards tr { display:block; margin:0 0 8px; border:1px solid var(--line); border-radius:4px; background:var(--soft); }
+    #body table.tcards tr.thead { display:flex; flex-wrap:wrap; gap:2px 10px; padding:4px 8px; background:#eaecf0; }
+    #body table.tcards tr.thead > th { display:inline; border:0 !important; padding:0 !important; width:auto !important; background:none; text-align:left; }
+    #body table.tcards tr:not(.thead) > td, #body table.tcards tr:not(.thead) > th { display:block; width:auto !important; height:auto !important; min-width:0 !important; border:0 !important; border-top:1px solid #eaecf0 !important; padding:4px 8px !important; text-align:left !important; white-space:normal !important; }
+    #body table.tcards tr:not(.thead) > :first-child { border-top:0 !important; }
+    #body table.tcards [data-h]::before { content:attr(data-h); display:block; font-size:11px; font-weight:600; color:var(--mute); }
+    #body table.tcards td:empty { display:none; }
+    #body table.tflow, #body table.tflow > tbody { display:block; width:auto !important; }
+    #body table.tflow > caption, #body table.tcards > caption { display:block; width:auto; }
+    #body table.tflow tr { display:flex; flex-wrap:wrap; }
+    #body table.tflow td, #body table.tflow th { display:block; flex:1 0 auto; width:auto !important; }
+    /* tekstas daugelyje stulpelių (pvz. column-count:5) telefone – tiek stulpelių, kiek telpa */
+    #body [style*="column-count"], #body [style*="columns:"], #body .div-col { column-count:auto !important; columns:auto !important; column-width:10em !important; }                  /* plati lentelė slenka pati, o ne visas straipsnis */
     #body .infobox, #body .portable-infobox, #body figure, #body figure.mw-halign-left, #body .thumb.tright, #body .thumb.tleft, #body .tright, #body .tleft { float:none; margin:0 auto 12px; }
     #body table, #body div[style*="float"] { float:none !important; }
     /* maketo lentelės (ne duomenų) telefone išdėstomos stulpeliu: kitaip šalia sugrūsti siauri stulpeliai */
@@ -303,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v48 · atnaujinta 2026-11-30 13:50</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v49 · atnaujinta 2026-11-30 16:34</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1916,10 +1932,46 @@
     window.scrollTo(0, 0); render();
   }
 
-  /* siaurame ekrane per plati lentelė įdedama į atskirai slenkamą juostą (pati juosta nėra taikinys) */
+  /* siaurame ekrane per plati duomenų lentelė išdėstoma kortelėmis: kiekviena eilutė – atskira kortelė, prie kiekvienos reikšmės
+     parašomas jos stulpelio pavadinimas (užrašas nėra taikinys, o pati antraštės eilutė lieka viršuje ir trinama kaip įprasta).
+     Nedidelės lentelės be antraštės eilutės langeliai keliami į kitą eilutę, o didesnė įdedama į atskirai slenkamą juostą (pati juosta nėra taikinys). */
+  function rowsOf(t) {
+    var out = [];
+    [].forEach.call(t.rows, function (r) { if (r.closest("table") === t) out.push(r); });
+    return out;
+  }
+  function cardify(t) {
+    var rows = rowsOf(t), head = 0;
+    while (head < rows.length && rows[head].cells.length && [].every.call(rows[head].cells, function (c) { return c.tagName === "TH"; })) head++;
+    if (!head || head >= rows.length || head > 3) return false;
+    var taken = [], labels = [], text = function (c) { return (c.innerText || c.textContent).replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim(); };
+    /* langelių vietos pagal stulpelius (atsižvelgiant į sujungtus langelius) */
+    function place(r, i, f) {
+      var col = 0;
+      [].forEach.call(r.cells, function (c) {
+        while (taken[i] && taken[i][col]) col++;
+        var cs = Math.max(1, Math.min(c.colSpan || 1, 50)), rs = Math.max(1, Math.min(c.rowSpan || 1, 500));
+        for (var y = 0; y < rs; y++) for (var x = 0; x < cs; x++) (taken[i + y] || (taken[i + y] = []))[col + x] = 1;
+        f(c, col, cs);
+        col += cs;
+      });
+    }
+    rows.forEach(function (r, i) {
+      if (i < head) place(r, i, function (c, col, cs) {
+        var tx = text(c);
+        for (var x = 0; x < cs; x++) if (tx && (labels[col + x] || []).indexOf(tx) < 0) (labels[col + x] || (labels[col + x] = [])).push(tx);
+      });
+      else place(r, i, function (c, col) { var l = (labels[col] || []).join(" · "); if (l && text(c) !== l) c.setAttribute("data-h", l); });
+    });
+    rows.slice(0, head).forEach(function (r) { r.classList.add("thead"); });
+    t.classList.add("tcards");
+    return true;
+  }
   function wrapWide() {
     [].forEach.call(body.querySelectorAll("table"), function (t) {
       if (t.parentElement.closest("table, .wscroll") || t.getBoundingClientRect().width <= body.clientWidth + 1) return;
+      if (cardify(t)) return;
+      if (t.rows.length <= 6) { t.classList.add("tflow"); return; }       // nedidelė lentelė be antraštės: langeliai keliami į kitą eilutę
       var box = document.createElement("div"); box.className = "wscroll"; t.parentNode.insertBefore(box, t); box.appendChild(t);
     });
   }
