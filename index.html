@@ -293,7 +293,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v40 · atnaujinta 2026-11-30 07:39</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v41 · atnaujinta 2026-11-30 07:41</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -301,7 +301,7 @@
     <button type="submit">Atverti</button>
   </form>
   <div id="projBox">
-    <button type="button" id="proj" title="Ką trinti: Vikipediją, Vikišaltinius, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Vikipedija ▾</button>
+    <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button>
     <div id="projPanel" hidden><div id="projList"></div></div>
   </div>
   <div id="langBox">
@@ -499,14 +499,14 @@
      Vikipedija – vien kalbos kodas („lt“, kaip iki šiol), kiti Wikimedia projektai – „projektas:kalba“ („wikisource:lt“),
      Fandom – „fandom:vardas“ arba „fandom:vardas/kalba“ („fandom:harrypotter/lt“). S.lang – dabartinės svetainės raktas. */
   var PROJECTS = [
-    { id: "wikipedia",   icon: "📖", name: "Vikipedija",     desc: "Enciklopedija" },
-    { id: "wikisource",  icon: "📜", name: "Vikišaltiniai",  desc: "Knygos, eilėraščiai, dokumentai" },
-    { id: "wikinews",    icon: "📰", name: "Vikinaujienos",  desc: "Naujienos (projektas uždarytas, archyvas liko)" },
-    { id: "wiktionary",  icon: "🔤", name: "Vikižodynas",    desc: "Žodžių reikšmės, kilmė, vertimai" },
-    { id: "wikiquote",   icon: "💬", name: "Vikicitatos",    desc: "Žymių žmonių citatos" },
-    { id: "wikibooks",   icon: "📚", name: "Vikiknygos",     desc: "Vadovėliai ir mokymo knygos" },
-    { id: "wikivoyage",  icon: "🧳", name: "Vikikelionės",   desc: "Kelionių vadovai" },
-    { id: "wikiversity", icon: "🎓", name: "Vikiversitetas", desc: "Mokymo medžiaga" },
+    { id: "wikipedia",   icon: "📖", name: "Wikipedia",      desc: "Enciklopedija" },
+    { id: "wikisource",  icon: "📜", name: "Wikisource",     desc: "Knygos, eilėraščiai, dokumentai" },
+    { id: "wikinews",    icon: "📰", name: "Wikinews",       desc: "Naujienos (projektas uždarytas, archyvas liko)" },
+    { id: "wiktionary",  icon: "🔤", name: "Wiktionary",     desc: "Žodžių reikšmės, kilmė, vertimai" },
+    { id: "wikiquote",   icon: "💬", name: "Wikiquote",      desc: "Žymių žmonių citatos" },
+    { id: "wikibooks",   icon: "📚", name: "Wikibooks",      desc: "Vadovėliai ir mokymo knygos" },
+    { id: "wikivoyage",  icon: "🧳", name: "Wikivoyage",     desc: "Kelionių vadovai" },
+    { id: "wikiversity", icon: "🎓", name: "Wikiversity",    desc: "Mokymo medžiaga" },
     { id: "fandom",      icon: "🎮", name: "Fandom",         desc: "Žaidimų, filmų, serialų ir knygų enciklopedijos", own: true },
     { id: "wikihow",     icon: "🛠️", name: "wikiHow",        desc: "Instrukcijos „kaip padaryti“ (anglų kalba)", own: true },
     { id: "devto",       icon: "💻", name: "DEV",            desc: "Programuotojų straipsniai ir tinklaraščiai (dev.to)", own: true },
