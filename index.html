@@ -125,7 +125,6 @@
   .prow b { font-size:14px; }
   .prow small { font-size:11px; color:var(--mute); }
   .prow small.ptot { color:#202122; font-weight:600; }
-  @media (max-width: 1450px) { .brand small { display:none; } }
   @media (max-width: 1250px) { .head-stats { display:none; } }
   @media (max-width: 1150px) { #orig .lbl { display:none; } }
   /* nustatymai (krumpliaratis); taškas ant jo – progreso failui reikia dėmesio */
@@ -293,7 +292,8 @@
 </head>
 <body>
 <header>
-  <div class="brand">Wiki trintukas<small>bandomoji versija · tikri straipsniai</small></div>
+  <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
+  <div class="brand">Wiki trintukas<small id="ver">v39 · atnaujinta 2026-11-30 07:30</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -350,6 +350,7 @@
         </div>
         <div id="ghButtons"></div>
       </div>
+      <div class="sub totline" id="verSet"></div>
     </div>
   </div>
 </header>
@@ -2874,6 +2875,7 @@
     r.checked = r.value === S.order;
     r.onchange = function () { S.order = r.value; randomItem = null; save(); showBar(); };
   });
+  $("verSet").textContent = "Wiki trintukas " + $("ver").textContent;       // siaurame ekrane viršuje pavadinimas nerodomas, todėl versija matoma ir nustatymuose
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
   var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
