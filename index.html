@@ -122,6 +122,15 @@
   .prow:hover { background:var(--soft); }
   .prow.cur { background:#eaf3ff; }
   .prow .ic { grid-row:span 4; font-size:21px; text-align:center; align-self:center; }
+  /* Random mygtukas su sunkumu (šaltinių ir kalbų sąraše) */
+  .rbox { flex:none; padding:8px 10px; border-bottom:1px solid var(--line); background:var(--soft); }
+  .rbox.cur { background:#eaf3ff; }
+  .rbtn { display:block; width:100%; text-align:left; background:#fff; line-height:1.35; white-space:normal !important; }
+  .rbtn small { display:block; font-weight:400; font-size:11px; color:var(--mute); }
+  .rlevels { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .rlevels button { padding:2px 9px; border:1px solid var(--line); border-radius:10px; font-size:11px; font-weight:700; line-height:18px; }
+  .rlevels button.diff { border-color:transparent; }
+  .rlevels button.on { outline:2px solid var(--link); outline-offset:0; }
   .prow b { font-size:14px; }
   .prow small { font-size:11px; color:var(--mute); }
   .prow small.ptot { color:#202122; font-weight:600; }
@@ -204,7 +213,7 @@
   .up small { display:block; font-size:11px; color:var(--mute); line-height:1.35; }
   .up button { min-width:78px; font-size:12px; font-variant-numeric:tabular-nums; }
   .box[hidden] { display:none; }
-  #started { max-height:220px; overflow:auto; display:grid; gap:4px; }
+  #started { max-height:220px; overflow:auto; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }      /* ilgas pavadinimas trumpinamas, o ne išstumia kalbą ir procentus */
   #started button { display:flex; justify-content:space-between; gap:8px; width:100%; text-align:left; font-weight:400; font-size:13px; color:var(--link); background:#fff; }
   #started button span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #started button em { font-style:normal; font-size:11px; color:var(--mute); white-space:nowrap; align-self:center; }
@@ -293,7 +302,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v42 · atnaujinta 2026-11-30 07:59</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v43 · atnaujinta 2026-11-30 08:18</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -307,6 +316,7 @@
   <div id="langBox">
     <button type="button" id="lang" title="Kalba" aria-haspopup="true" aria-expanded="false">Kalba ▾</button>
     <div id="langPanel" hidden>
+      <div id="langRand"></div>
       <input type="search" id="langFind" placeholder="Ieškoti kalbos…" autocomplete="off">
       <select id="langSort" title="Kaip rikiuoti kalbas">
         <option value="name">Rikiuoti: pagal pavadinimą</option>
@@ -1974,7 +1984,7 @@
 
   function load(title, random, y) {
     if (loading) return;
-    if (isGone(title)) { clearTimeout(retryTimer); if (random) randomArticle(); else showMissing(title); return; }
+    if (isGone(title)) { clearTimeout(retryTimer); if (random) siteRandom(); else showMissing(title); return; }
     save(); clearTimeout(retryTimer); loading = true; current = null; items = []; left = full = 0; hover = null;      // pirma įsimenama, kiek ištrinta ankstesniame straipsnyje
     resetPage(); $("title").textContent = "…";
     body.innerHTML = '<div class="msg">Kraunama…</div>';
@@ -1983,7 +1993,7 @@
       if (my !== seq) return;                       // tuo tarpu pakeista kalba: senas atsakymas nebereikalingas
       backoff = 0;
       var t = page.title;
-      if (isGone(t)) { loading = false; if (random) randomArticle(); else showMissing(title); return; }      // kitas pavadinimas, vedantis į jau sunaikintą straipsnį
+      if (isGone(t)) { loading = false; if (random) siteRandom(); else showMissing(title); return; }      // kitas pavadinimas, vedantis į jau sunaikintą straipsnį
       var html = clean(page.html);
       $("article").dir = langDir(S.lang);
       $("title").textContent = page.name;
@@ -2000,7 +2010,7 @@
     }).catch(function (e) {
       if (my !== seq) return;
       loading = false;
-      if (e.missing && random) return randomArticle();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
+      if (e.missing && random) return siteRandom();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
       if (e.missing) {
         body.innerHTML = '<div class="msg">Tokio straipsnio nėra.<br><small></small><br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
         body.querySelector("small").textContent = e.message; $("retry").onclick = randomArticle;
@@ -2024,13 +2034,42 @@
     $("retry").onclick = go;
     (function tick() { var el = $("cd"); if (!el) return; el.textContent = left_s; if (left_s-- <= 0) return go(); retryTimer = setTimeout(tick, 1000); })();
   }
-  /* atsitiktinių pavadinimų paimama iš karto 20, kad kiekvienam straipsniui reikėtų tik vienos užklausos */
+  /* ---------- Random režimas: S.rand = { proj: "all" arba šaltinis, level: "any" arba sunkumas "d1"…"d4" } ----------
+     Kiekvienai naujai užduočiai atsitiktinai parenkama svetainė (visų šaltinių arba pasirinkto), o joje – straipsnis. */
+  var seOff = false;       // Stack Exchange dienos užklausos baigėsi: Random jo nebesiūlo iki puslapio perkrovimo
+  function randomOn() { return !!S.rand && (S.rand.proj === "all" || S.rand.proj === projOf(S.lang)); }
+  function randomSites(proj, level) {
+    if (proj === "stackexchange" && seOff) return [];
+    return langList(proj).filter(function (l) { return !isFull(l[0]) && (level === "any" || levelOf(l)[2] === level); }).map(function (l) { return l[0]; });
+  }
+  function anyOf(list) { return list[Math.floor(Math.random() * list.length)]; }
   function randomArticle() {
+    if (loading) return;
+    clearTimeout(retryTimer);
+    if (!randomOn()) return siteRandom();
+    var scope = S.rand.proj === "all" ? PROJECTS.map(function (p) { return p.id; }) : [S.rand.proj];
+    var pools = scope.map(function (p) { return randomSites(p, S.rand.level); }).filter(function (x) { return x.length; });
+    if (!pools.length) return showNoRandom();
+    var site = anyOf(anyOf(pools));              // pirma atsitiktinis šaltinis (visi lygiaverčiai), tada jo svetainė
+    if (site !== S.lang) switchLang(site, true); else { save(); queue = []; }
+    current = null; items = []; left = full = 0; hover = null; showBar();
+    resetPage(); $("title").textContent = "…";
+    body.innerHTML = '<div class="msg">Ieškoma atsitiktinės užduoties…</div>';
+    siteRandom();
+  }
+  function showNoRandom() {
+    save(); current = null; items = []; left = full = 0; hover = null; showBar();
+    resetPage(); $("title").textContent = "";
+    body.innerHTML = '<div class="msg">Tokio sunkumo užduočių čia nėra. Pasirink kitą sunkumą ar šaltinį viršuje.</div>';
+    render();
+  }
+  /* atsitiktinis dabartinės svetainės straipsnis; pavadinimų paimama iš karto 20, kad kiekvienam reikėtų tik vienos užklausos */
+  function siteRandom() {
     if (loading) return;
     clearTimeout(retryTimer);
     if (isFull(S.lang)) {                          // pagal tikslų skaičių neliko nė vieno: maža kalba dar patikrinama pagal sąrašą, didelė – iškart pabaiga
       if (S.exact[S.lang].n <= SMALL) return lastArticles();
-      return showAllGone();
+      return randomOn() ? randomArticle() : showAllGone();
     }
     queue = queue.filter(function (t) { return !isGone(t); });
     if (queue.length) return load(queue.shift(), true);
@@ -2041,8 +2080,13 @@
       loading = false; queue = ids.filter(function (t) { return !isGone(t); });
       if (queue.length) load(queue.shift(), true);
       else if (isMW(projOf(S.lang)) && S.exact[S.lang] && S.exact[S.lang].n <= SMALL) lastArticles();                                                    // maža Vikipedija: likę straipsniai randami iš visų sąrašo
-      else retryTimer = setTimeout(randomArticle, 5000);          // visi 20 jau sunaikinti: imami kiti
-    }).catch(function (e) { if (my !== seq) return; loading = false; failed(randomArticle, e && e.quota); });
+      else retryTimer = setTimeout(randomOn() ? randomArticle : siteRandom, randomOn() ? 1000 : 5000);          // visi 20 jau sunaikinti: imami kiti (Random – kita svetainė)
+    }).catch(function (e) {
+      if (my !== seq) return;
+      loading = false;
+      if (e && e.quota && randomOn() && S.rand.proj === "all") { seOff = true; return randomArticle(); }
+      failed(randomArticle, e && e.quota);
+    });
   }
   /* mažoje Vikipedijoje atsitiktinė paieška beveik nebeduoda nesunaikintų, todėl imama iš visų puslapių sąrašo; nieko nelikus – pabaiga */
   function lastArticles() {
@@ -2051,7 +2095,7 @@
       if (my !== seq) return;
       loading = false;
       var rest = all.filter(function (t) { return !isGone(t); });
-      if (!rest.length) return showAllGone();
+      if (!rest.length) return randomOn() ? randomArticle() : showAllGone();
       for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = rest[i]; rest[i] = rest[j]; rest[j] = x; }
       queue = rest.slice(0, 20); load(queue.shift(), true);
     }).catch(function () { if (my !== seq) return; loading = false; failed(randomArticle); });
@@ -2236,8 +2280,13 @@
     var list = langList().slice(), proj = projOf(S.lang), fandom = proj === "fandom", own = named(proj);
     if (!list.some(function (l) { return l[0] === S.lang; })) list.push([S.lang, codeOf(S.lang), codeOf(S.lang), "ltr"]);
     var mine = list.filter(function (l) { return l[0] === S.lang; })[0];
-    var label = langName(mine).split(" – ")[0] + " · " + donePct(S.lang) + " ▾";
-    if ($("lang").textContent !== label) { $("lang").textContent = label; $("lang").title = fandom ? "Fandom wiki" : own ? "Svetainė" : "Kalba"; }
+    var everything = !!S.rand && S.rand.proj === "all";
+    var label = (randomOn() && !everything ? "🎲 " : "") + langName(mine).split(" – ")[0] + " · " + donePct(S.lang) + " ▾";
+    if ($("lang").textContent !== label) $("lang").textContent = label;
+    var title = everything ? "Visų šaltinių Random režime kalba parenkama atsitiktinai" : fandom ? "Fandom wiki" : own ? "Svetainė" : "Kalba";
+    if ($("lang").title !== title) $("lang").title = title;
+    if ($("lang").disabled !== everything) $("lang").disabled = everything;
+    if (everything && !$("langPanel").hidden) openLangs(false);
     if ($("langPanel").hidden) return;
     var find = $("langFind").value.trim().toLowerCase();
     $("langFind").placeholder = fandom ? "Ieškoti ar pridėti wiki (pvz. harrypotter)…" : own ? "Ieškoti svetainės…" : "Ieškoti kalbos…";
@@ -2249,9 +2298,10 @@
       : (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
         " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
     var sort = S.langSort || "name";
-    var sig = find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return (played(l[0]) || "") + (fandom ? l[1] + cnt(l[0]) : ""); }).join(",");
+    var sig = JSON.stringify(S.rand || 0) + "|" + find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return (played(l[0]) || "") + (fandom ? l[1] + cnt(l[0]) : ""); }).join(",");
     if (sig === langSig) return;
     langSig = sig;
+    $("langRand").textContent = ""; $("langRand").appendChild(randomBox(proj, "Atsitiktinė " + (fandom ? "wiki" : own ? "svetainė" : "kalba") + " ir straipsnis – tik iš " + project(proj).name));
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
     var box = $("langList"), top = box.scrollTop; box.textContent = "";
     var byName = function (a, b) { return a[2].localeCompare(b[2], "lt"); };
@@ -2280,10 +2330,48 @@
   var LETTER_HP = { ja: 18000, hak: 150, "zh-min-nan": 150, cdo: 150, gn: 200 };
   var LEVELS = [[500, "Lengva", "d1"], [2000, "Vidutinė", "d2"], [10000, "Sunki", "d3"], [Infinity, "Ekstremali", "d4"]];
   var LATIN_HP = 108;       // vidutinė lotyniška raidė, su ja lyginama
+  /* Fandom, DEV ir Stack Exchange svetainės vadinamos savo vardais, todėl jų raidės sprendžiamos iš svetainės kalbos pavadinimo */
+  var wikiNames = null, wikiNamesTs = -1;
+  function languageName(code) {
+    var ts = S.langs ? S.langs.ts : 0;
+    if (ts !== wikiNamesTs) { wikiNamesTs = ts; wikiNames = {}; ((S.langs && S.langs.list) || LANGS_FALLBACK).forEach(function (l) { wikiNames[l[0]] = l[1]; }); }
+    return wikiNames[code] || wikiNames[code.split("-")[0]] || "";
+  }
+  function letterHp(l) {
+    var code = langCode(l[0]), name = named(projOf(l[0])) ? languageName(code) : l[1];
+    var letters = name.split("/")[0].match(/\p{L}/gu) || [];
+    return LETTER_HP[code] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
+  }
+  function levelOf(l) { var hp = letterHp(l); return LEVELS.filter(function (x) { return hp < x[0]; })[0]; }
+  /* Random mygtukas su sunkumo pasirinkimu; scope – "all" (visi šaltiniai) arba vienas šaltinis */
+  function randomBox(scope, note) {
+    var on = !!S.rand && S.rand.proj === scope, chosen = on ? S.rand.level : S.randLevel || "any";
+    var box = document.createElement("div"), main = document.createElement("button"), levels = document.createElement("div"), small = document.createElement("small");
+    box.className = "rbox" + (on ? " cur" : "");
+    main.type = "button"; main.className = "rbtn"; main.textContent = "🎲 Random" + (on ? " ✔" : "");
+    small.textContent = note; main.appendChild(small);
+    main.onclick = function () { setRandom(scope, chosen); };
+    levels.className = "rlevels";
+    var scopes = scope === "all" ? PROJECTS.map(function (p) { return p.id; }) : [scope], have = {};
+    scopes.forEach(function (p) { langList(p).forEach(function (l) { if (!isFull(l[0])) have[levelOf(l)[2]] = 1; }); });
+    [["any", "Bet koks", ""]].concat(LEVELS.map(function (x) { return [x[2], x[1], "diff " + x[2]]; })).forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = x[1]; b.dataset.level = x[0];
+      b.className = x[2] + (x[0] === chosen ? " on" : ""); b.disabled = x[0] !== "any" && !have[x[0]];
+      if (b.disabled) b.title = "Tokio sunkumo svetainių čia nėra";
+      b.onclick = function () { setRandom(scope, x[0]); };
+      levels.appendChild(b);
+    });
+    box.appendChild(main); box.appendChild(levels);
+    return box;
+  }
+  function setRandom(scope, level) {
+    openProj(false); openLangs(false);
+    save(); S.rand = { proj: scope, level: level }; S.randLevel = level;
+    seq++; clearTimeout(retryTimer); loading = false; queue = []; backoff = 0;       // nutraukiama, kas dar buvo kraunama
+    randomArticle(); save(); buildProj(); showStats();
+  }
   function difficulty(l) {
-    var letters = l[1].split("/")[0].match(/\p{L}/gu) || [];
-    var hp = LETTER_HP[langCode(l[0])] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
-    var level = LEVELS.filter(function (x) { return hp < x[0]; })[0], times = Math.round(hp / LATIN_HP);
+    var hp = letterHp(l), level = levelOf(l), times = Math.round(hp / LATIN_HP);
     var x = document.createElement("span");
     x.className = "diff " + level[2]; x.textContent = level[1] + (times > 1 ? " ×" + times : "");
     x.title = "Viena raidė turi apie " + Math.round(hp).toLocaleString("lt-LT") + " gyvybių (lotyniška – apie " + LATIN_HP + ")";
@@ -2311,12 +2399,14 @@
   }
   function chooseLang(v) {
     openLangs(false);
-    if (v === S.lang) return;
+    S.rand = null;                                   // pasirinkus konkrečią kalbą Random išjungiamas
+    if (v === S.lang) { save(); showStats(); return; }
     switchLang(v); randomArticle();
   }
-  /* pakeičia svetainę (kalbą ar šaltinį); kurį straipsnį atverti, nusprendžia iškvietėjas */
-  function switchLang(v) {
-    save(); current = null; S.lang = v; (S.projLast || (S.projLast = {}))[projOf(v)] = v; save();
+  /* pakeičia svetainę (kalbą ar šaltinį); kurį straipsnį atverti, nusprendžia iškvietėjas.
+     random – svetainę parinko Random, todėl ji neįsimenama kaip paskutinė paties žaidėjo pasirinkta to šaltinio svetainė */
+  function switchLang(v, random) {
+    save(); current = null; S.lang = v; if (!random) (S.projLast || (S.projLast = {}))[projOf(v)] = v; save();
     seq++; clearTimeout(retryTimer); loading = false; queue = []; backoff = 0; $("article").dir = langDir(v); buildProj(); loadCount();
   }
   /* Fandom wiki raktas iš įrašyto pavadinimo ar adreso: „harrypotter“, „harrypotter.fandom.com/lt/wiki/…“ → „fandom:harrypotter/lt“ */
@@ -2341,14 +2431,16 @@
   }
   /* ---------- šaltinio pasirinkimas ---------- */
   function buildProj() {
-    var p = project(projOf(S.lang)), label = p.icon + " " + p.name + " ▾";
+    var p = project(projOf(S.lang)), everything = !!S.rand && S.rand.proj === "all";
+    var label = (everything ? "🎲 Random: " : p.icon + " ") + p.name + " ▾";
     if ($("proj").textContent !== label) $("proj").textContent = label;
     if ($("projPanel").hidden) return;
     var box = $("projList"); box.textContent = "";
+    box.appendChild(randomBox("all", "Atsitiktinė užduotis iš visų šaltinių, nuo Wikipedia iki Stack Exchange"));
     PROJECTS.forEach(function (x) {
       var row = document.createElement("button"), sites = langList(x.id).length, t = totals(x.id), here = x.own ? null : siteEntry(keyOf(x.id, langCode(S.lang)));
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
-      row.type = "button"; row.className = "prow" + (x.id === p.id ? " cur" : "");
+      row.type = "button"; row.className = "prow" + (x.id === p.id && !everything ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
       el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : x.id === "devto" ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
@@ -2365,12 +2457,14 @@
   /* pereinant į kitą šaltinį atveriama ten paskutinė naudota svetainė, kitaip ta pati kalba, kitaip anglų, kitaip pirmoji; tęsiamas paskutinis jos straipsnis */
   function chooseProj(id) {
     openProj(false);
-    if (id === projOf(S.lang)) return;
+    if (id === projOf(S.lang) && !S.rand) return;
     var last = S.projLast || {}, was = last[id], list = langList(id);
-    var lc = project(projOf(S.lang)).own ? langCode(last.wikipedia || "lt") : langCode(S.lang);      // iš Fandom (beveik visos angliškos) – žaidėjo Vikipedijos kalba
+    var lc = S.rand || project(projOf(S.lang)).own ? langCode(last.wikipedia || "lt") : langCode(S.lang);      // iš Fandom (beveik visos angliškos) ar Random – žaidėjo Vikipedijos kalba
     var pick = function (code) { return list.filter(function (l) { return codeOf(l[0]) === code; })[0]; };
     var to = (was && siteEntry(was)) || pick(lc) || pick("en") || list[0];
     if (!to) return;
+    S.rand = null;
+    if (to[0] === S.lang) { save(); buildProj(); showStats(); return; }
     switchLang(to[0]); resume();
   }
   /* visų Vikipedijų straipsnių skaičiai vienoje viešoje lentelėje (Wikimedia Commons, atnaujinama kas kelias valandas).
@@ -2971,7 +3065,7 @@
     if (ended && (!want || norm(want) === norm(ended.t))) { current = { title: ended.t, done: true }; showEnded(ended); render(); }
     else if (want) load(want); else if (last && !isGone(last)) load(last); else randomArticle();
   }
-  (S.projLast || (S.projLast = {}))[projOf(S.lang)] = S.lang;
+  if (!S.rand) (S.projLast || (S.projLast = {}))[projOf(S.lang)] = S.lang;
   buildProj();
   resume(decodeURIComponent((location.hash || "").slice(1)));
   /* pataisomi seni Wiktionary raktai; jei dabartinė svetainė dėl jų atrodė visa sunaikinta, imami likę straipsniai.
