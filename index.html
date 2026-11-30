@@ -293,7 +293,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v41 · atnaujinta 2026-11-30 07:41</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v42 · atnaujinta 2026-11-30 07:59</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -469,7 +469,7 @@
         openDrawer(false);
         /* įsimenama, kur buvo trinama, kad sunaikinus šį straipsnį būtų grąžinta atgal */
         if (current && !current.done && !(x.lang === S.lang && norm(current.title) === norm(x.p.t)))
-          S.back = { l: S.lang, t: current.title, n: current.name, y: Math.round(window.scrollY), to: x.lang, tt: norm(x.p.t) };
+          S.back = { l: S.lang, t: current.title, n: current.name, y: Math.round(window.scrollY), to: x.lang, tt: norm(x.p.t, x.lang) };
         if (x.lang !== S.lang) switchLang(x.lang);
         load(x.p.t);
       };
@@ -478,9 +478,44 @@
   }
   /* sunaikinti straipsniai (atskirai kiekvienai kalbai): jie nebesikartoja ir atrodo ištrinti */
   if (!S.gone) S.gone = {};
-  function norm(t) { t = String(t).replace(/_/g, " ").replace(/\s+/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
-  function isGone(t) { return Object.prototype.hasOwnProperty.call(S.gone[S.lang] || {}, norm(t)); }
-  function markGone(t) { (S.gone[S.lang] || (S.gone[S.lang] = {}))[norm(t)] = 1; }
+  /* Wiktionary (ir lojbanų Wikipedia) skiria pirmą didžiąją ir mažąją raidę: „dumela“ ir „Dumela“ – du atskiri straipsniai.
+     Kitur pirma raidė visada didžioji. */
+  function caseSensitive(l) { return projOf(l) === "wiktionary" || l === "jbo"; }
+  function capital(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function norm(t, l) { t = String(t).replace(/_/g, " ").replace(/\s+/g, " ").trim(); return caseSensitive(l || S.lang) ? t : capital(t); }
+  /* ankstesnės versijos ir tokiose svetainėse raktus rašė didžiąja raide; kol jie nepataisyti (fixCase), galioja ir toks raktas */
+  if (!S.caseFixed) S.caseFixed = {};
+  function isGone(t) {
+    var g = S.gone[S.lang] || {}, k = norm(t), has = Object.prototype.hasOwnProperty;
+    return has.call(g, k) || (caseSensitive(S.lang) && !S.caseFixed[S.lang] && has.call(g, capital(k)));
+  }
+  function markGone(t) {
+    if (caseSensitive(S.lang) && !S.gone[S.lang]) S.caseFixed[S.lang] = 1;       // senų raktų šioje svetainėje nėra
+    (S.gone[S.lang] || (S.gone[S.lang] = {}))[norm(t)] = 1;
+  }
+  /* seni didžiąja raide įrašyti raktai: jei toks puslapis yra mažąja raide, laikoma, kad sunaikintas jis (o didžiąja – jei yra – dar likęs) */
+  function fixCase(l) {
+    var gone = S.gone[l], lower = function (k) { return k.charAt(0).toLowerCase() + k.slice(1); };
+    var keys = Object.keys(gone).filter(function (k) { return lower(k) !== k; }), at = 0, failures = 0;
+    function later(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }).then(step); }
+    function step() {
+      if (at >= keys.length) { S.caseFixed[l] = 1; save(); showStats(); return Promise.resolve(); }
+      var part = keys.slice(at, at + 25), ask = [];                                 // po 25 poras: viena užklausa priima 50 pavadinimų
+      part.forEach(function (k) { ask.push(k, lower(k)); });
+      return getJson(apiUrl(l) + "&action=query&prop=info&titles=" + encodeURIComponent(ask.join("|"))).then(function (j) {
+        var exists = {};
+        j.query.pages.forEach(function (p) { if (!p.missing && !p.invalid && !p.redirect) exists[p.title] = 1; });       // nukreipimas – ne straipsnis
+        part.forEach(function (k) { var low = lower(k); if (exists[low] && gone[k] && !gone[low]) { delete gone[k]; gone[low] = 1; } });
+        at += part.length; failures = 0; save();
+        return later(500);
+      }, function (e) { if (++failures > 6) throw e; return later(failures * 10000); });       // per daug užklausų iš eilės: palaukiama ir bandoma vėl
+    }
+    return step();
+  }
+  Object.keys(S.prog || {}).forEach(function (l) {          // pradėtų straipsnių raktai – pagal tikrą pavadinimą
+    if (!caseSensitive(l)) return;
+    Object.keys(S.prog[l]).forEach(function (k) { var e = S.prog[l][k], key = norm(e.t, l); if (key !== k) { S.prog[l][key] = e; delete S.prog[l][k]; } });
+  });
   function goneCount() { return Object.keys(S.gone[S.lang] || {}).length; }
   function lv(id) { return S.up[id] || 0; }
   function cost(u) { return Math.ceil(u.base * Math.pow(u.grow, lv(u.id))); }
@@ -2939,6 +2974,13 @@
   (S.projLast || (S.projLast = {}))[projOf(S.lang)] = S.lang;
   buildProj();
   resume(decodeURIComponent((location.hash || "").slice(1)));
+  /* pataisomi seni Wiktionary raktai; jei dabartinė svetainė dėl jų atrodė visa sunaikinta, imami likę straipsniai.
+     Nepavykus (nėra interneto) bandoma kitą kartą atvėrus žaidimą. */
+  Object.keys(S.gone).filter(function (l) { return caseSensitive(l) && !S.caseFixed[l]; })
+    .sort(function (a, b) { return (b === S.lang) - (a === S.lang); })          // pirma dabartinė svetainė, kitos po vieną iš eilės
+    .reduce(function (queueFix, l) {
+      return queueFix.then(function () { return fixCase(l); }).then(function () { if (l === S.lang && !current && !loading) randomArticle(); }).catch(function () {});
+    }, Promise.resolve());
 })();
 </script>
 </body>
