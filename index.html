@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v49 · atnaujinta 2026-11-30 16:34</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v50 · atnaujinta 2026-11-30 19:41</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1562,7 +1562,7 @@
 
   function addLine(el) { addItem(el, lineHp(el)).len = Math.round(el.getBoundingClientRect().width); }
   function collect() {
-    items = []; pos = 0; left = 0; locked = [];
+    items = []; pos = 0; left = 0; locked = []; lineQ = []; lineAll = false;
     var base = getComputedStyle(body), found = [];
     [$("title"), body].forEach(function (top) {                 // pirmiausia pavadinimas, tada visas straipsnis
       decorate(top); top._live = 0;
@@ -1622,8 +1622,8 @@
   }
   /* ---------- sutraukimas į viršų (nustatymas S.collapse) ----------
      Paslepiami tik visiškai ištrinti blokai: pastraipos, antraštės, sąrašų punktai (su ženklu ar numeriu), lentelių eilutės,
-     rėmeliai ir didelės nuotraukos, todėl likęs tekstas pakyla į viršų. Pavieniai žodžiai neslepiami, kad tekstas nešokinėtų:
-     jų vietoje lieka tarpas, kol neištrinamas visas blokas. Lentelės langelis neslepiamas (stulpeliai nepasislinktų), tik jo turinys.
+     rėmeliai ir didelės nuotraukos, todėl likęs tekstas pakyla į viršų. Pavieniai žodžiai neslepiami, kad tekstas nešokinėtų
+     (jų vietoje lieka tarpas), bet visiškai ištrinta eilutė paslepiama (žr. foldLines). Lentelės langelis neslepiamas (stulpeliai nepasislinktų), tik jo turinys.
      Rėmelis su likusiomis gyvybėmis išlaiko savo dydį: tekstas jame kyla į viršų, o tuščia vieta lieka apačioje.
      Ištrynus patį rėmelį, jis susitraukia. */
   var foldDirty = true, foldTime = 0;
@@ -1717,18 +1717,49 @@
       cell.style.height = Math.max(0, had + diff) + "px";
     });
   }
+  /* visiškai ištrinta teksto eilutė paslepiama (visi jos žodžiai), todėl tekstas po ja pakyla. Likę žodžiai į šonus nepasislenka:
+     kita eilutė prasideda ten pat, kur prasidėjo paslėptoji, ir yra to paties pločio. Ypač svarbu telefone, kur pastraipos ilgos ir siauros. */
+  var lineQ = [], lineAll = false;       // ką tik ištrinti taikiniai, kurių eilutes reikia patikrinti; lineAll – tikrinti visus
+  function firstRect(o) { var r = o.el.getClientRects(); return r.length ? r[0] : null; }
+  function foldLines() {
+    var q = lineAll ? items.filter(function (o) { return o.hp <= 0 && !o.box; }) : lineQ;
+    lineQ = []; lineAll = false;
+    var hide = [];
+    q.forEach(function (it) {
+      if (items[it.i] !== it || it._lineDone || it.el.classList.contains("folded")) return;
+      var r = firstRect(it);
+      if (!r) return;
+      var group = [it], ok = true;
+      [-1, 1].forEach(function (dir) {
+        for (var j = it.i + dir, steps = 0; ok && steps < 400; j += dir, steps++) {
+          var o = items[j];
+          if (!o) break;
+          if (o.box) continue;                          // rėmelis apima daug eilučių
+          var ro = firstRect(o);
+          if (!ro) continue;                            // jau paslėptas
+          if (!(ro.top < r.bottom - 1 && ro.bottom > r.top + 1)) break;      // kita eilutė
+          if (o.hp > 0) { ok = false; break; }
+          group.push(o);
+        }
+      });
+      if (ok) group.forEach(function (o) { o._lineDone = true; hide.push(o.el); });
+    });
+    hide.forEach(function (el) { el.classList.add("folded"); });       // slepiama tik viską išmatavus
+  }
   function refold() {
     foldDirty = false; foldTime = Date.now();
     locked = locked.filter(function (it) { if (it.hp > 0) return true; unlock(it); return false; });
     lockBoxes();                       // pirma užfiksuojami dydžiai, tik tada slepiama
+    foldLines();
     foldIn($("title"));
     [].forEach.call(body.children, foldIn);
     padTables();
   }
   function unfold() {
-    locked.forEach(unlock); locked = [];
+    locked.forEach(unlock); locked = []; lineAll = true;
     [].forEach.call(root.querySelectorAll(".wcols"), function (t) { t.style.width = t.getAttribute("data-width"); t.removeAttribute("data-width"); t.classList.remove("wcols"); });
     [].forEach.call(root.querySelectorAll(".folded, .shrunk"), function (el) { el.classList.remove("folded", "shrunk"); });
+    items.forEach(function (o) { o._lineDone = false; });
   }
   /* pasikeitus lango pločiui (pasukus telefoną) dydžiai matuojami iš naujo */
   var foldWidth = window.innerWidth;
@@ -1743,6 +1774,7 @@
     var el = it.el, share = it.hp / it.max;
     if (it.hp <= 0) {
       foldDirty = true;
+      if (!it.box) lineQ.push(it);
       el.classList.remove("hov");
       if (it.box) { el.classList.add("bare"); if (!el._live) el.classList.add("dead"); }      // rėmelis netenka fono ir kraštų; jo turinys, jei dar liko, lieka
       else el.style.visibility = "hidden";
