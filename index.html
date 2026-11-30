@@ -56,6 +56,8 @@
   hr.wimg { height:5px; border:0; border-top:1px solid var(--line); }
   #article .folded { display:none !important; }
   #article .shrunk { height:auto !important; min-height:0 !important; vertical-align:top; }     /* nustatymas „Sutraukti į viršų“: visiškai ištrintas blokas nebeužima vietos */
+  #article table.wlock > * > tr > *, #article tr.wlock > *, #article tbody.wlock > tr > * { vertical-align:top !important; }     /* užfiksuoto dydžio rėmelyje tekstas kyla į viršų */
+  #article .wpad td { padding:0 !important; border:0 !important; background:transparent !important; }
   .w.dmg { background-image:linear-gradient(90deg, #1d4ed8 var(--hp), #c7d2fe var(--hp)); background-size:100% 3px; background-position:0 100%; background-repeat:no-repeat; }
   .w .x { visibility:hidden; font-style:inherit; }
   /* gyvybių juostos: #hpbar – po pele, #wbar – ties taikiniu, kurį trina darbininkai */
@@ -331,7 +333,7 @@
       <fieldset id="foldSet">
         <legend>Ištrintos vietos</legend>
         <label><input type="checkbox" id="collapse"> ⬆ Sutraukti puslapį į viršų</label>
-        <div class="sub">Visiškai ištrintos pastraipos, sąrašai, eilutės ir nuotraukos nebeužima vietos. Dar neištrinti rėmeliai nemažinami, todėl tuščia vieta juose lieka.</div>
+        <div class="sub">Ištrinti žodžiai, pastraipos, eilutės ir nuotraukos nebeužima vietos. Dar neištrinti rėmeliai nemažėja: tekstas juose pakyla į viršų, o tuščia vieta lieka apačioje.</div>
       </fieldset>
       <div id="fileBox">
         <h5>Progreso failas</h5>
@@ -1481,7 +1483,7 @@
 
   function addLine(el) { addItem(el, lineHp(el)).len = Math.round(el.getBoundingClientRect().width); }
   function collect() {
-    items = []; pos = 0; left = 0;
+    items = []; pos = 0; left = 0; locked = [];
     var base = getComputedStyle(body), found = [];
     [$("title"), body].forEach(function (top) {                 // pirmiausia pavadinimas, tada visas straipsnis
       decorate(top); top._live = 0;
@@ -1541,8 +1543,9 @@
   }
   /* ---------- sutraukimas į viršų (nustatymas S.collapse) ----------
      Paslepiama viskas, kas visiškai ištrinta: žodžiai, nuotraukos, pastraipos, sąrašų punktai, lentelių eilutės, rėmeliai,
-     todėl likęs tekstas susiglaudžia, o rėmeliai ir lentelės sumažėja. Lentelės langelis neslepiamas (stulpeliai nepasislinktų),
-     tik jo turinys. Rėmelis su likusiomis gyvybėmis lieka, bet ištrintas jo turinys paslepiamas, todėl jis susitraukia. */
+     todėl likęs tekstas pakyla į viršų. Lentelės langelis neslepiamas (stulpeliai nepasislinktų), tik jo turinys.
+     Rėmelis su likusiomis gyvybėmis išlaiko savo dydį: tekstas jame kyla į viršų, o tuščia vieta lieka apačioje.
+     Ištrynus patį rėmelį, jis susitraukia. */
   var foldDirty = true, foldTime = 0;
   var KEEP = /^(table-cell|table-column|table-column-group)$/;
   function liveBox(el) { return !!(el._item && el._item.box && el._item.hp > 0); }
@@ -1550,23 +1553,102 @@
     if (el.classList.contains("folded")) return;
     var it = el._item;
     var gone = (it ? it.hp <= 0 : el._live === 0) && !el._live;       // ištrinta pats elementas ir viskas, kas jame
-    if (gone && !liveBox(el) && !KEEP.test(getComputedStyle(el).display)) { el.classList.add("folded"); shrinkUp(el); return; }
+    if (gone && !liveBox(el) && !holdsSize(el) && !KEEP.test(getComputedStyle(el).display)) { el.classList.add("folded"); shrinkUp(el); return; }
     [].forEach.call(el.children, foldIn);
   }
+  /* neištrinto nuotraukos rėmo antraštė neslepiama (tik jos žodžiai): jos vieta yra rėmo dalis */
+  function holdsSize(el) { return liveBox(el.parentElement) && getComputedStyle(el).display === "table-caption"; }
   /* svetainės nustatytas aukštis (pvz. galerijos langelio 180 px) nebelaikomas, kai jame kas nors paslėpta, kad tuščia vieta neliktų;
      greta stovinčios kortelės (inline-block) lygiuojamos pagal viršų, o ne pagal paskutinę teksto eilutę */
   function shrinkUp(el) {
     for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
-      if (p.classList.contains("shrunk")) continue;
+      if (p.classList.contains("shrunk") || liveBox(p) || holdsSize(p)) continue;
       if (p.style.height || p.style.minHeight || p.getAttribute("height") || getComputedStyle(p).display === "inline-block") p.classList.add("shrunk");
     }
   }
+  var locked = [];       // dar neištrinti rėmeliai, kurių dydis užfiksuotas (vidiniai sąraše eina pirmiau už išorinius)
+  /* užfiksuoja dar neužfiksuotų rėmelių dydį: pirma visi išmatuojami, tada nustatomi, kad vienas nepakeistų kito matavimo */
+  function lockBoxes() {
+    var fresh = [];
+    items.forEach(function (it) {
+      if (!it.box || it.hp <= 0 || it.lock) return;
+      var r = it.el.getBoundingClientRect(), display = getComputedStyle(it.el).display;
+      /* nuotraukos rėmo (display:table) „height“ neapima antraštės po juo, todėl jos aukštis fiksuojamas atskirai */
+      var captions = display !== "table" || it.el.tagName === "TABLE" ? [] : [].filter.call(it.el.children, function (c) { return getComputedStyle(c).display === "table-caption"; })
+        .map(function (c) { return { el: c, h: c.getBoundingClientRect().height, old: c.style.height }; });
+      if (r.width && (display !== "inline" || it.el.getClientRects().length === 1)) fresh.push({ it: it, w: r.width, h: r.height, captions: captions, display: display });     // per kelias eilutes einančio teksto fono užfiksuoti negalima
+    });
+    /* lentelės, kuriose yra tokių rėmelių, išlaiko plotį, kad nesusiaurėtų jų stulpeliai */
+    var tables = [];
+    fresh.forEach(function (f) {
+      for (var t = f.it.el.parentElement.closest("table"); t; t = t.parentElement.closest("table"))
+        if (!t.classList.contains("wlock") && !t.classList.contains("wcols") && !tables.some(function (x) { return x.el === t; })) tables.push({ el: t, w: t.getBoundingClientRect().width });
+    });
+    fresh.forEach(function (f) {
+      var el = f.it.el, s = el.style, set = {};
+      if (el.tagName === "TABLE") set.width = f.w;                                      // lentelės aukštį palaiko tuščia eilutė (padTables)
+      else if (/^table/.test(f.display)) { set.height = f.captions.reduce(function (h, c) { return h - c.h; }, f.h); set.width = f.w; set.minWidth = f.w; }         // lentelės dalims „height“ yra mažiausias aukštis
+      else { set.minWidth = f.w; set.minHeight = f.h; }
+      f.it.lock = { h: f.h, old: {}, pad: null, captions: f.captions };
+      f.captions.forEach(function (c) { c.el.style.height = c.h + "px"; });
+      Object.keys(set).forEach(function (k) { f.it.lock.old[k] = s[k]; s[k] = set[k] + "px"; });
+      if (f.display === "inline" || f.display === "table-cell") {
+        f.it.lock.old.verticalAlign = s.verticalAlign; s.verticalAlign = "top";
+        if (f.display === "inline") { f.it.lock.old.display = s.display; s.display = "inline-block"; }
+      }
+      el.classList.add("wlock"); locked.push(f.it);
+    });
+    tables.forEach(function (x) {
+      if (x.el.classList.contains("wlock")) return;          // pats yra rėmelis: jo dydis jau užfiksuotas
+      x.el.classList.add("wcols"); x.el.setAttribute("data-width", x.el.style.width); x.el.style.width = x.w + "px";
+    });
+  }
+  function unlock(it) {
+    var lock = it.lock; if (!lock) return;
+    Object.keys(lock.old).forEach(function (k) { it.el.style[k] = lock.old[k]; });
+    lock.captions.forEach(function (c) { c.el.style.height = c.old; });
+    if (lock.pad) lock.pad.remove();
+    it.el.classList.remove("wlock"); it.lock = null;
+  }
+  /* lentelėje paslėptos eilutės pakelia likusias, o apačioje įdedama tuščia eilutė, kad lentelės rėmelis nesumažėtų */
+  function padTables() {
+    locked.forEach(function (it) {
+      var el = it.el, lock = it.lock;
+      if (el.tagName !== "TABLE") return;
+      var cell = lock.pad && lock.pad.querySelector("td"), had = cell ? parseFloat(cell.style.height) || 0 : 0;
+      var diff = lock.h - el.getBoundingClientRect().height;          // kiek trūksta (arba, jei neigiamas, kiek per daug)
+      if (Math.abs(diff) < 1) return;
+      if (had + diff < 1) { if (lock.pad) { lock.pad.remove(); lock.pad = null; } return; }
+      if (!cell) {
+        var columns = [].reduce.call(el.rows, function (most, row) { return Math.max(most, [].reduce.call(row.cells, function (n, c) { return n + c.colSpan; }, 0)); }, 1);
+        lock.pad = document.createElement("tbody"); lock.pad.className = "wpad";
+        cell = lock.pad.insertRow().insertCell(); cell.colSpan = columns; el.appendChild(lock.pad);
+        cell.style.height = diff + "px";
+        diff = lock.h - el.getBoundingClientRect().height; had = parseFloat(cell.style.height);     // tarpai tarp eilučių pridėjo kiek papildomai
+      }
+      cell.style.height = Math.max(0, had + diff) + "px";
+    });
+  }
   function refold() {
     foldDirty = false; foldTime = Date.now();
+    locked = locked.filter(function (it) { if (it.hp > 0) return true; unlock(it); return false; });
+    lockBoxes();                       // pirma užfiksuojami dydžiai, tik tada slepiama
     foldIn($("title"));
     [].forEach.call(body.children, foldIn);
+    padTables();
   }
-  function unfold() { [].forEach.call(root.querySelectorAll(".folded, .shrunk"), function (el) { el.classList.remove("folded", "shrunk"); }); }
+  function unfold() {
+    locked.forEach(unlock); locked = [];
+    [].forEach.call(root.querySelectorAll(".wcols"), function (t) { t.style.width = t.getAttribute("data-width"); t.removeAttribute("data-width"); t.classList.remove("wcols"); });
+    [].forEach.call(root.querySelectorAll(".folded, .shrunk"), function (el) { el.classList.remove("folded", "shrunk"); });
+  }
+  /* pasikeitus lango pločiui (pasukus telefoną) dydžiai matuojami iš naujo */
+  var foldWidth = window.innerWidth;
+  window.addEventListener("resize", function () {
+    if (window.innerWidth === foldWidth) return;
+    foldWidth = window.innerWidth;
+    if (S.collapse && current) { unfold(); foldDirty = true; }
+  });
 
   /* parodo, kiek žodžio liko: raidės po vieną dingsta atsitiktinėse vietose, o po žodžiu lieka gyvybių juostelė; vieta puslapyje išlieka */
   function paint(it) {
