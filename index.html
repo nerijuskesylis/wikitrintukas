@@ -303,7 +303,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v47 · atnaujinta 2026-11-30 09:54</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v48 · atnaujinta 2026-11-30 13:50</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -2988,13 +2988,15 @@
   function sbEnd() { sbGrab = null; sbar.classList.remove("drag"); }
   sbar.addEventListener("touchend", sbEnd); sbar.addEventListener("touchcancel", sbEnd);
   sbUpdate();
-  var last = Date.now(), acc = 0, lastScroll = 0;
-  setInterval(function () {
-    var now = Date.now(), dt = Math.min(5, (now - last) / 1000); last = now;
+  /* trintukai dirba pagal tikrą praėjusį laiką: jei naršyklė puslapį buvo sustabdžiusi ar retino, praleistas laikas
+     įskaitomas (daugiausia CATCH_UP sekundžių vienu kartu, kad kompiuterio miegas per naktį nesiskaitytų visas) */
+  var last = Date.now(), acc = 0, lastScroll = 0, CATCH_UP = 3600;
+  function step() {
+    var now = Date.now(), dt = Math.max(0, Math.min(CATCH_UP, (now - last) / 1000)); last = now;
     if (current && !current.done) {
       acc += perSec() * (holding ? 2 : 1) * dt;
       acc = eraseNext(acc).rest;
-      var w = S.scroll && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
+      var w = S.scroll && !document.hidden && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
       if (w) {
         var y = w.el.getBoundingClientRect().top;
         if (y < 90 || y > window.innerHeight - 140) { lastScroll = now; window.scrollBy({ top: y - window.innerHeight * 0.4, behavior: "smooth" }); }
@@ -3002,7 +3004,15 @@
     } else acc = 0;
     if (S.collapse && foldDirty && current && now - foldTime > 300) refold();
     showBar(); render();
-  }, 100);
+  }
+  setInterval(step, 100);
+  /* neaktyviame (sumažintame ar uždengtame) lange naršyklė puslapio laikmačius retina iki karto per sekundę ar net per minutę,
+     o atskiros gijos (Worker) laikmačio – ne, todėl tada ritmą duoda ji */
+  try {
+    var clock = new Worker(URL.createObjectURL(new Blob(["setInterval(function () { postMessage(0); }, 250);"], { type: "text/javascript" })));
+    clock.onmessage = function () { if (document.hidden) step(); };
+  } catch (e) {}
+  document.addEventListener("visibilitychange", step);
   setInterval(save, 3000);
   window.addEventListener("pagehide", save);
 
