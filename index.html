@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v50 · atnaujinta 2026-11-30 19:41</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v51 · atnaujinta 2026-11-30 19:57</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1848,19 +1848,24 @@
      darbininkų juosta laikoma matomoje ekrano dalyje, kol matosi bent dalis taikinio. */
   function placeBar(box, it, byMouse) {
     var r = it && it.hp > 0 && root.contains(it.el) && (it.size || it.box ? it.el.getBoundingClientRect() : it.el.getClientRects()[0]);
-    var head = document.querySelector("header").getBoundingClientRect().bottom;
-    if (!r || (!byMouse && (r.bottom < head || r.top > window.innerHeight))) { box.hidden = true; return; }
+    var head = document.querySelector("header").getBoundingClientRect().bottom, foot = visibleBottom();
+    if (!r || (!byMouse && (r.bottom < head || r.top > foot))) { box.hidden = true; return; }
     var atMouse = byMouse && (it.box || it.size);
     var wdt = Math.min(180, Math.max(it.size ? 110 : 54, r.width));
     var mid = atMouse || (byMouse && r.width > wdt && mouseX >= r.left && mouseX <= r.right) ? mouseX : r.left + r.width / 2;     // ilgai linijai juosta rodoma ties pele
     var top = atMouse ? mouseY + 18 : r.bottom + 3;
     box.hidden = false;
     box.style.left = Math.max(4, Math.min(window.innerWidth - wdt - 4, mid - wdt / 2)) + "px";
-    box.style.top = Math.max(head + 2, Math.min(window.innerHeight - 19, top)) + "px";
+    box.style.top = Math.max(head + 2, Math.min(foot - 19, top)) + "px";       // ilgo rėmelio juosta laikoma matomos dalies apačioje
     box.style.width = wdt + "px";
     box.firstChild.style.width = (it.hp / it.max * 100) + "%";
     box.lastChild.textContent = fmt(it.hp) + " / " + fmt(it.max);
     box.classList.toggle("special", it.mult > 1);
+  }
+  /* matomos straipsnio dalies apačia: telefone apačioje yra žaidimo skydelis, kuris uždengtų juostą */
+  function visibleBottom() {
+    var side = $("side");
+    return side && getComputedStyle(side).position === "fixed" ? Math.min(window.innerHeight, side.getBoundingClientRect().top) : window.innerHeight;
   }
   function placeFrame(frame, it) {
     if (!it || !it.size || it.hp <= 0 || !root.contains(it.el)) { frame.hidden = true; return; }
