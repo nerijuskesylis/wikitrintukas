@@ -302,7 +302,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v45 · atnaujinta 2026-11-30 09:12</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v46 · atnaujinta 2026-11-30 09:51</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1471,9 +1471,20 @@
 
   function imageSize(img) {
     var r = img.getBoundingClientRect();
-    var w = parseInt(img.getAttribute("width"), 10) || Math.round(r.width) || img.naturalWidth || 20;
-    var h = parseInt(img.getAttribute("height"), 10) || Math.round(r.height) || img.naturalHeight || 20;
+    var asked = +((/scale-to-width-down\/(\d+)/.exec(img.getAttribute("src") || "") || [])[1] || 0);      // jei paveikslėlis taip ir neįsikėlė: adrese prašytas plotis, aukštis – apytikslis
+    var w = parseInt(img.getAttribute("width"), 10) || Math.round(r.width) || img.naturalWidth || asked || 20;
+    var h = parseInt(img.getAttribute("height"), 10) || Math.round(r.height) || img.naturalHeight || Math.round(asked * 2 / 3) || 20;
     return { w: Math.max(1, w), h: Math.max(1, h) };
+  }
+  /* nuotraukos be width ir height dydis (taigi ir gyvybės) žinomas tik ją įkėlus, todėl prieš skaičiuojant gyvybes palaukiama, bet ne ilgiau kaip IMG_WAIT */
+  var IMG_WAIT = 8000;
+  function imagesSized() {
+    var waiting = [].filter.call(body.querySelectorAll("img"), function (img) { return !(img.getAttribute("width") && img.getAttribute("height")); }).map(function (img) {
+      img.removeAttribute("loading");          // „lazy“ paveikslėlis būtų įkeltas tik priartėjus
+      if (img.complete) return null;
+      return new Promise(function (ok) { img.addEventListener("load", ok, { once: true }); img.addEventListener("error", ok, { once: true }); });
+    });
+    return Promise.race([Promise.all(waiting), new Promise(function (ok) { setTimeout(ok, IMG_WAIT); })]);
   }
 
   /* nuotrauka ėdama po vieną pikselį „gyvatėle": pirma eilutė nuo viršaus iš kairės į dešinę, antra iš dešinės į kairę ir t. t.
@@ -2004,14 +2015,17 @@
       $("title").textContent = page.name;
       body.innerHTML = "";
       while (html.firstChild) body.appendChild(document.adoptNode(html.firstChild));
-      current = { title: t, name: page.name, url: page.url, done: false };
-      (S.last || (S.last = {}))[S.lang] = t;          // šis straipsnis atsidarys ir perkrovus puslapį
-      if (S.ended) delete S.ended[S.lang];
-      if (window.matchMedia("(max-width: 900px)").matches) wrapWide();
-      if (S.back && !(S.back.to === S.lang && S.back.tt === norm(t))) S.back = null;      // nuėjus prie kito straipsnio grįžimas pamirštamas
-      collect(); restore(t);
-      window.scrollTo(0, y || 0);
-      loading = false; save(); render();
+      return imagesSized().then(function () {
+        if (my !== seq) return;
+        current = { title: t, name: page.name, url: page.url, done: false };
+        (S.last || (S.last = {}))[S.lang] = t;          // šis straipsnis atsidarys ir perkrovus puslapį
+        if (S.ended) delete S.ended[S.lang];
+        if (window.matchMedia("(max-width: 900px)").matches) wrapWide();
+        if (S.back && !(S.back.to === S.lang && S.back.tt === norm(t))) S.back = null;      // nuėjus prie kito straipsnio grįžimas pamirštamas
+        collect(); restore(t);
+        window.scrollTo(0, y || 0);
+        loading = false; save(); render();
+      });
     }).catch(function (e) {
       if (my !== seq) return;
       loading = false;
