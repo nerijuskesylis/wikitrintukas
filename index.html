@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v55 · atnaujinta 2026-12-01 14:35</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v56 · atnaujinta 2026-12-01 14:51</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1505,7 +1505,7 @@
     return Promise.race([Promise.all(waiting), new Promise(function (ok) { setTimeout(ok, IMG_WAIT); })]);
   }
 
-  /* ---------- neįsikėlusios nuotraukos: kol nuotrauka neįsikėlė, ji netrinama, o įkelti ją bandoma kas sekundę ---------- */
+  /* ---------- neįsikėlusios nuotraukos: kol yra ką kita trinti, jos netrinamos, o įkelti jas bandoma kas sekundę ---------- */
   body.addEventListener("load", function (ev) { if (ev.target.tagName === "IMG") ev.target._loaded = true; }, true);       // „load“ nekyla aukštyn, todėl gaudoma einant žemyn
   function unloaded(img) { return !!img.getAttribute("src") && !(img.complete && (img.naturalWidth > 0 || img._loaded)); }     // _loaded – SVG be savų matmenų
   /* ar taikinio dar negalima trinti: neįsikėlusi nuotrauka arba rėmelis, kuriame tokia dar neištrinta (rėmelis trinamas po savo turinio) */
@@ -1907,15 +1907,20 @@
     for (var j = from; j < list.length; j++) if (list[j].hp > 0 && !waiting(list[j])) return list[j];
     return null;
   }
+  /* jei nebėra ko daugiau trinti, trinamos ir dar neįsikėlusios nuotraukos, kad straipsnis neįstrigtų */
+  var randomForced = false;       // atsitiktinis taikinys paimtas iš neįsikėlusių, nes kitų nebuvo
   function nextTarget() {
     if (S.order === "random") {
       var now = Date.now();
-      if (!randomItem || randomItem.hp <= 0 || waiting(randomItem) || now - randomSince >= (randomItem.size ? RANDOM_IMG_MS : RANDOM_MS)) { randomItem = pickRandom(); randomSince = now; }
+      if (!randomItem || randomItem.hp <= 0 || (!randomForced && waiting(randomItem)) || now - randomSince >= (randomItem.size ? RANDOM_IMG_MS : RANDOM_MS)) {
+        randomItem = pickRandom(); randomForced = !randomItem; randomSince = now;
+        if (randomForced) { var alive = pool.filter(function (o) { return o.hp > 0; }); randomItem = alive[Math.floor(Math.random() * alive.length)] || null; }
+      }
       return randomItem;
     }
-    if (S.order === "bottom") { while (bpos < back.length && back[bpos].hp <= 0) bpos++; return firstReady(back, bpos); }
+    if (S.order === "bottom") { while (bpos < back.length && back[bpos].hp <= 0) bpos++; return firstReady(back, bpos) || back[bpos] || null; }
     while (pos < items.length && items[pos].hp <= 0) pos++;
-    return firstReady(items, pos);
+    return firstReady(items, pos) || items[pos] || null;
   }
   /* trinama pagal tvarką (trintukai ir paspaudimas tuščioje vietoje). work – trynimo jėga (1 = viena gyvybė be premijos);
      taikinys su greičio premija už tą pačią jėgą netenka daugiau gyvybių.
@@ -3068,7 +3073,7 @@
   function render() {
     showStarted(); drawStats(); showTotal(); showGhTime();
     /* viršuje visada matyti, kuris straipsnis trinamas (jo pavadinimas pačiame puslapyje ištrinamas pirmas) */
-    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : current && perSec() && !nextTarget() && left > 0 ? "Laukiama nuotraukų" : "Dabar trinama";
+    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : "Dabar trinama";
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
     $("orig").disabled = !current;
