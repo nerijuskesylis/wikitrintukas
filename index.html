@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v54 · atnaujinta 2026-12-01 12:36</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v55 · atnaujinta 2026-12-01 14:35</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1505,17 +1505,38 @@
     return Promise.race([Promise.all(waiting), new Promise(function (ok) { setTimeout(ok, IMG_WAIT); })]);
   }
 
-  /* neįsikėlusi nuotrauka (serveris atsisakė ar sutriko ryšys) bandoma įkelti dar kelis kartus vis ilgiau palaukus */
-  var IMG_RETRY = [3000, 15000, 60000];
-  body.addEventListener("error", function (ev) {          // „error“ nekyla aukštyn, todėl gaudoma einant žemyn
-    var img = ev.target, n = img._tries || 0;
-    if (img.tagName !== "IMG" || n >= IMG_RETRY.length) return;
-    img._tries = n + 1;
-    setTimeout(function () {
-      var src = img.getAttribute("src");
-      if (img.isConnected && src && !(img.complete && img.naturalWidth)) img.setAttribute("src", src);       // tas pats adresas užkraunamas iš naujo
-    }, IMG_RETRY[n]);
-  }, true);
+  /* ---------- neįsikėlusios nuotraukos: kol nuotrauka neįsikėlė, ji netrinama, o įkelti ją bandoma kas sekundę ---------- */
+  body.addEventListener("load", function (ev) { if (ev.target.tagName === "IMG") ev.target._loaded = true; }, true);       // „load“ nekyla aukštyn, todėl gaudoma einant žemyn
+  function unloaded(img) { return !!img.getAttribute("src") && !(img.complete && (img.naturalWidth > 0 || img._loaded)); }     // _loaded – SVG be savų matmenų
+  /* ar taikinio dar negalima trinti: neįsikėlusi nuotrauka arba rėmelis, kuriame tokia dar neištrinta (rėmelis trinamas po savo turinio) */
+  function waiting(it) {
+    if (it.size) return it.el.tagName === "IMG" && unloaded(it.el);
+    return !!it.box && [].some.call(it.el.querySelectorAll("img.wimg"), function (img) { return img._item && img._item.hp > 0 && unloaded(img); });
+  }
+  /* kas sekundę iš naujo prašoma ne daugiau kaip IMG_PER_TRY nuotraukų (kad serveris neatmestų dėl per didelio srauto):
+     pirmiausia matomų ekrane, tada seniausiai bandytų */
+  var IMG_PER_TRY = 4, imgTried = 0;
+  function retryImages(now) {
+    if (now - imgTried < 1000 || !current || current.done) return;
+    imgTried = now;
+    var list = [];
+    items.forEach(function (it) {
+      var img = it.el;
+      if (!it.size || img.tagName !== "IMG" || it.hp <= 0 || !unloaded(img)) return;
+      var lazy = img.getAttribute("loading") === "lazy";
+      if (!lazy && !img.complete) return;          // dar kraunasi – netrukdoma
+      var r = img.getBoundingClientRect();
+      list.push({ img: img, lazy: lazy, seen: r.height > 0 && r.bottom > 0 && r.top < window.innerHeight });
+    });
+    list.sort(function (a, b) { return (a.img._tried || 0) - (b.img._tried || 0); });
+    var seen = list.filter(function (x) { return x.seen; }), rest = list.filter(function (x) { return !x.seen; });
+    var pick = seen.slice(0, rest.length ? IMG_PER_TRY - 1 : IMG_PER_TRY);       // viena vieta visada paliekama nematomoms, kad ir jos sulauktų eilės
+    pick.concat(rest.slice(0, IMG_PER_TRY - pick.length)).forEach(function (x) {
+      x.img._tried = now;
+      if (x.lazy) x.img.removeAttribute("loading");          // dar neprašyta – pradedama krauti
+      else x.img.setAttribute("src", x.img.getAttribute("src"));       // nepavykusi – tas pats adresas prašomas iš naujo
+    });
+  }
 
   /* nuotrauka ėdama po vieną pikselį „gyvatėle": pirma eilutė nuo viršaus iš kairės į dešinę, antra iš dešinės į kairę ir t. t.
      Grąžina likusios dalies kontūrą (CSS clip-path), kai suėsta n pikselių iš w × h. */
@@ -1872,22 +1893,29 @@
      Traukiama iš visų likusių, todėl tas pats elementas gali iškristi ir vėl. */
   var back = [], bpos = 0, pool = [], randomItem = null, randomSince = 0, RANDOM_MS = 1000, RANDOM_IMG_MS = 2000;
   function pickRandom() {
-    while (pool.length) {
+    for (var tries = 0; pool.length && tries < 50; ) {
       var j = Math.floor(Math.random() * pool.length), it = pool[j];
       if (it.hp <= 0) { var tail = pool.pop(); if (j < pool.length) pool[j] = tail; continue; }       // ištrinti išmetami iš atrankos
+      if (waiting(it)) { tries++; continue; }
       return it;
     }
+    var ready = pool.filter(function (o) { return o.hp > 0 && !waiting(o); });          // beveik visi likę dar kraunasi
+    return ready[Math.floor(Math.random() * ready.length)] || null;
+  }
+  /* pirmas nuo from sąraše, kurį jau galima trinti (neįsikėlusios nuotraukos praleidžiamos ir paimamos vėliau) */
+  function firstReady(list, from) {
+    for (var j = from; j < list.length; j++) if (list[j].hp > 0 && !waiting(list[j])) return list[j];
     return null;
   }
   function nextTarget() {
     if (S.order === "random") {
       var now = Date.now();
-      if (!randomItem || randomItem.hp <= 0 || now - randomSince >= (randomItem.size ? RANDOM_IMG_MS : RANDOM_MS)) { randomItem = pickRandom(); randomSince = now; }
+      if (!randomItem || randomItem.hp <= 0 || waiting(randomItem) || now - randomSince >= (randomItem.size ? RANDOM_IMG_MS : RANDOM_MS)) { randomItem = pickRandom(); randomSince = now; }
       return randomItem;
     }
-    if (S.order === "bottom") { while (bpos < back.length && back[bpos].hp <= 0) bpos++; return back[bpos] || null; }
+    if (S.order === "bottom") { while (bpos < back.length && back[bpos].hp <= 0) bpos++; return firstReady(back, bpos); }
     while (pos < items.length && items[pos].hp <= 0) pos++;
-    return items[pos] || null;
+    return firstReady(items, pos);
   }
   /* trinama pagal tvarką (trintukai ir paspaudimas tuščioje vietoje). work – trynimo jėga (1 = viena gyvybė be premijos);
      taikinys su greičio premija už tą pačią jėgą netenka daugiau gyvybių.
@@ -3040,7 +3068,7 @@
   function render() {
     showStarted(); drawStats(); showTotal(); showGhTime();
     /* viršuje visada matyti, kuris straipsnis trinamas (jo pavadinimas pačiame puslapyje ištrinamas pirmas) */
-    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : "Dabar trinama";
+    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : current && perSec() && !nextTarget() && left > 0 ? "Laukiama nuotraukų" : "Dabar trinama";
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
     $("orig").disabled = !current;
@@ -3144,6 +3172,7 @@
   var last = Date.now(), acc = 0, lastScroll = 0, CATCH_UP = 3600;
   function step() {
     var now = Date.now(), dt = Math.max(0, Math.min(CATCH_UP, (now - last) / 1000)); last = now;
+    retryImages(now);
     if (current && !current.done) {
       acc += perSec() * (holding ? 2 : 1) * dt;
       acc = eraseNext(acc).rest;
