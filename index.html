@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v53 · atnaujinta 2026-12-01 12:24</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v54 · atnaujinta 2026-12-01 12:36</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1446,6 +1446,7 @@
       if (el.tagName === "IMG") {
         el.removeAttribute("srcset"); el.setAttribute("draggable", "false");
         el.setAttribute("referrerpolicy", "no-referrer");        // Fandom nuotraukų iš kitos svetainės (su jos adresu) neduoda
+        el.setAttribute("loading", "lazy");                      // kraunamos tik priartėjus, kaip ir originaliame puslapyje, o ne visos iš karto
         var src = el.getAttribute("src") || "", lazy = el.getAttribute("data-src");
         if (lazy && (!src || /^data:/i.test(src))) { src = lazy; el.setAttribute("src", src); }       // Fandom tikrą paveikslėlį įkelia tik slenkant
         if (src.indexOf("//") === 0) el.setAttribute("src", "https:" + src);
@@ -1503,6 +1504,18 @@
     });
     return Promise.race([Promise.all(waiting), new Promise(function (ok) { setTimeout(ok, IMG_WAIT); })]);
   }
+
+  /* neįsikėlusi nuotrauka (serveris atsisakė ar sutriko ryšys) bandoma įkelti dar kelis kartus vis ilgiau palaukus */
+  var IMG_RETRY = [3000, 15000, 60000];
+  body.addEventListener("error", function (ev) {          // „error“ nekyla aukštyn, todėl gaudoma einant žemyn
+    var img = ev.target, n = img._tries || 0;
+    if (img.tagName !== "IMG" || n >= IMG_RETRY.length) return;
+    img._tries = n + 1;
+    setTimeout(function () {
+      var src = img.getAttribute("src");
+      if (img.isConnected && src && !(img.complete && img.naturalWidth)) img.setAttribute("src", src);       // tas pats adresas užkraunamas iš naujo
+    }, IMG_RETRY[n]);
+  }, true);
 
   /* nuotrauka ėdama po vieną pikselį „gyvatėle": pirma eilutė nuo viršaus iš kairės į dešinę, antra iš dešinės į kairę ir t. t.
      Grąžina likusios dalies kontūrą (CSS clip-path), kai suėsta n pikselių iš w × h. */
