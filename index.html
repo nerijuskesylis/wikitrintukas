@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v51 · atnaujinta 2026-11-30 19:57</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v52 · atnaujinta 2026-12-01 10:49</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1746,11 +1746,44 @@
     });
     hide.forEach(function (el) { el.classList.add("folded"); });       // slepiama tik viską išmatavus
   }
+  /* priverstiniais lūžiais (<br>) atskirtose eilutėse (dainų tekstai, eilėraščiai, adresai) paslėpus žodžius liktų tuščia eilutė,
+     todėl paslepiamas ir ją baigiantis lūžis, o kartu ir po tokios eilutės einantys tušti tarpai tarp posmų */
+  function foldBreaks() {
+    var seen = new Set();
+    [].forEach.call(body.querySelectorAll("br:not(.folded)"), function (br) {
+      if (br.closest(".folded")) return;
+      var p = br.parentElement;
+      while (p !== body && !BLOCKS.test(getComputedStyle(p).display)) p = p.parentElement;
+      if (!seen.has(p)) { seen.add(p); foldBreaksIn(p); }
+    });
+  }
+  function foldBreaksIn(block) {
+    var live = false, gone = false, after = false, hide = [];       // dabartinėje eilutėje kas nors matoma / paslėpta; after – ankstesnė eilutė paslėpta
+    (function walk(node) {
+      for (var c = node.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { if (/\S/.test(c.nodeValue)) live = true; continue; }
+        if (c.nodeType !== 1) continue;
+        if (c.tagName === "BR") {
+          after = !live && (gone || after);
+          if (after) hide.push(c);
+          live = gone = false; continue;
+        }
+        if (c.classList.contains("folded")) { gone = true; continue; }
+        var display = getComputedStyle(c).display;
+        if (display === "none") continue;
+        if (BLOCKS.test(display)) { live = gone = after = false; continue; }       // atskiras blokas nutraukia eilutę
+        if (liveBox(c) || (c._item && !c._item.box) || /^(img|video|audio|iframe|svg|canvas|input)$/i.test(c.tagName)) { live = true; continue; }
+        walk(c);
+      }
+    })(block);
+    hide.forEach(function (el) { el.classList.add("folded"); });
+  }
   function refold() {
     foldDirty = false; foldTime = Date.now();
     locked = locked.filter(function (it) { if (it.hp > 0) return true; unlock(it); return false; });
     lockBoxes();                       // pirma užfiksuojami dydžiai, tik tada slepiama
     foldLines();
+    foldBreaks();
     foldIn($("title"));
     [].forEach.call(body.children, foldIn);
     padTables();
