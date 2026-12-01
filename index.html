@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v52 · atnaujinta 2026-12-01 10:49</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v53 · atnaujinta 2026-12-01 12:24</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -1778,6 +1778,21 @@
     })(block);
     hide.forEach(function (el) { el.classList.add("folded"); });
   }
+  /* tuščios pastraipos (tik eilutės lūžis, be teksto) neturi ką ištrinti, todėl slepiamos, kai paslėptas prieš jas buvęs turinys
+     (o jei jos bloko pradžioje – po jų einantis) */
+  function blank(el) {
+    return /^(P|DIV)$/.test(el.tagName) && !el._item && (el.tagName === "P" || !!el.querySelector("br")) && !el.textContent.trim() &&
+      !el.querySelector("img,video,svg,canvas,table,hr,.wimg,.wbox");
+  }
+  function foldBlanks() {
+    [].forEach.call(body.querySelectorAll("p, div"), function (el) {
+      if (!blank(el) || el.closest(".folded")) return;
+      var near = el.previousElementSibling;
+      while (near && blank(near)) near = near.previousElementSibling;
+      if (!near) for (near = el.nextElementSibling; near && blank(near); ) near = near.nextElementSibling;
+      if (near && near.classList.contains("folded")) el.classList.add("folded");
+    });
+  }
   function refold() {
     foldDirty = false; foldTime = Date.now();
     locked = locked.filter(function (it) { if (it.hp > 0) return true; unlock(it); return false; });
@@ -1786,6 +1801,7 @@
     foldBreaks();
     foldIn($("title"));
     [].forEach.call(body.children, foldIn);
+    foldBlanks();
     padTables();
   }
   function unfold() {
