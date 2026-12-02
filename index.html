@@ -279,6 +279,12 @@
   #article { touch-action:manipulation; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
   @media (hover: none) { #article { cursor:pointer; } }      /* be šito „iPhone“ neperduoda bakstelėjimo tuščioje vietoje */
   #more { display:none; }
+  #startBtn { display:none; }
+  .endlist { margin-top:12px; text-align:left; max-width:420px; margin-left:auto; margin-right:auto; }
+  .endlist h6 { margin:0 0 4px; font-size:12px; color:var(--mute); font-weight:600; }
+  .endlist button { display:flex; justify-content:space-between; gap:8px; width:100%; margin-bottom:4px; text-align:left; font-weight:400; font-size:13px; color:var(--link); background:#fff; }
+  .endlist button span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .endlist button em { font-style:normal; font-size:11px; color:var(--mute); white-space:nowrap; align-self:center; }
   #sbar { display:none; }
   /* telefonas ir siauras langas: viršus keliomis eilutėmis, žaidimo skydelis – juosta apačioje.
      Straipsnio elementai neslepiami ir jų rėmeliai nekeičiami, kad taikinių sąrašas būtų toks pat kaip kompiuteryje. */
@@ -295,6 +301,7 @@
     #bank b { font-size:15px; }
     #projBox, #langBox { order:4; flex:1 1 0; min-width:0; position:static; }
     #orig { order:5; }
+    #startBtn:not([hidden]) { display:block; order:5; flex:0 0 auto; }
     #projPanel, #langPanel, #setPanel { left:8px; right:8px; width:auto; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); }
     input[type=search], #ghForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
     .layout { display:block; padding:0 12px 130px; }
@@ -346,7 +353,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v79 · atnaujinta 2026-12-02 13:03</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v80 · atnaujinta 2026-12-02 15:09</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -371,6 +378,7 @@
     </div>
   </div>
 
+  <button type="button" id="startBtn" title="Pradėti straipsniai" hidden>📂 <b>0</b></button>
   <button id="orig" disabled title="Atveria tikrą šį straipsnį originalioje svetainėje naujame skirtuke">↗<span class="lbl"> Eiti į originalų straipsnį</span></button>
   <div class="head-stats"><div id="wikiLeft">–</div><div>Sunaikinta straipsnių: <b id="destroyed">0</b></div></div>
   <div id="setBox">
@@ -551,7 +559,7 @@
       list.forEach(function (x, i) { if (startedBtn[i] && startedBtn[i]._pct !== x.p.pct.toFixed(1)) { startedBtn[i]._pct = x.p.pct.toFixed(1); fillStarted(startedBtn[i], x.p.pct); } });
       return;
     }
-    startedSig = sig; startedBtn = []; if (sTip) sTip.hidden = true; $("startedN").textContent = list.length; $("startedBox").hidden = !list.length; $("started").textContent = "";
+    startedSig = sig; startedBtn = []; if (sTip) sTip.hidden = true; $("startedN").textContent = list.length; $("startBtn").hidden = !list.length; $("startBtn").querySelector("b").textContent = list.length; $("startedBox").hidden = !list.length; $("started").textContent = "";
     buildLangs();          // pasikeitė pradėtų skaičius – atnaujinamas ir kalbų sąrašas
     list.forEach(function (x) {
       var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em");
@@ -2131,10 +2139,19 @@
     if (back) add("↩ Grįžti: " + (back.n || back.t), "primary", "", function () { goBack(back); });
     add("➡ Kitas straipsnis: " + siteName(S.lang), back ? "" : "primary", "Kitas atsitiktinis straipsnis iš tos pačios svetainės (" + siteTitle(S.lang) + ")", nextSame);
     var more = startedToContinue();
-    if (more.length) add("↻ Tęsti pradėtus straipsnius (" + more.length + ")", "", "Atidaro pradėtą straipsnį: " + (more[0].p.n || more[0].p.t) + " (" + siteTitle(more[0].lang) + ")", function () {
-      if (more[0].lang !== S.lang) switchLang(more[0].lang);
-      load(more[0].p.t);
-    });
+    var open = function (m) { if (m.lang !== S.lang) switchLang(m.lang); load(m.p.t); };
+    if (more.length) add("↻ Tęsti pradėtus straipsnius (" + more.length + ")", "", "Atidaro pradėtą straipsnį: " + (more[0].p.n || more[0].p.t) + " (" + siteTitle(more[0].lang) + ")", function () { open(more[0]); });
+    if (more.length) {          // keli paskutiniai pradėti straipsniai – vienu paspaudimu
+      var wrap = document.createElement("div"), h = document.createElement("h6");
+      wrap.className = "endlist"; h.textContent = "Pradėti straipsniai"; wrap.appendChild(h);
+      more.slice(0, 5).forEach(function (m) {
+        var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em");
+        n.textContent = m.p.n || m.p.t; n.dir = "auto"; lg.textContent = siteName(m.lang) + " · " + Math.round(m.p.pct || 0) + " %";
+        b.title = "Tęsti: " + (m.p.n || m.p.t) + " (" + siteTitle(m.lang) + ")"; b.appendChild(n); b.appendChild(lg); b.onclick = function () { open(m); };
+        wrap.appendChild(b);
+      });
+      box.parentNode.appendChild(wrap);
+    }
   }
 
   /* sunaikintas straipsnis atrodo taip, lyg jo niekada nebūtų buvę */
@@ -3415,6 +3432,10 @@
     $("more").setAttribute("aria-expanded", open); $("more").setAttribute("aria-label", open ? "Suskleisti" : "Rodyti daugiau");
   }
   $("more").onclick = function () { openDrawer(!$("side").classList.contains("open")); };
+  $("startBtn").onclick = function () {          // telefone atveria skydelį ir parodo pradėtų straipsnių sąrašą
+    openDrawer(true);
+    var side = $("side"), box = $("startedBox"); side.scrollTop = Math.max(0, box.offsetTop - side.offsetTop - 8);
+  };
   $("orig").onclick = function () {
     if (current) window.open(current.url || siteBase(S.lang) + "/wiki/" + encodeURIComponent(current.title.replace(/ /g, "_")), "_blank", "noopener");
   };
