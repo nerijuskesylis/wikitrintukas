@@ -217,6 +217,7 @@
   #body blockquote { margin:8px 30px; }
   .msg { padding:40px 0; text-align:center; color:var(--mute); font-size:16px; }
   .msg b { color:var(--green); display:block; font:400 28px Georgia, serif; margin-bottom:6px; }
+  .endbtns { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-bottom:8px; }
   .attr { margin-top:10px; border-top:1px solid #eaecf0; padding-top:8px; font-size:11px; color:var(--mute); }
   #title[hidden] { display:none; }
   .attr a { color:var(--link); }
@@ -342,7 +343,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v63 · atnaujinta 2026-12-02 09:43</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v64 · atnaujinta 2026-12-02 09:48</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b>
@@ -2082,20 +2083,33 @@
        ["sunaikinti straipsniai", r.count]].map(function (x) { return "<br>" + x[0] + " +" + num(x[1]); }).join("");
   }
   /* sunaikinimo langas; naujas straipsnis prasideda tik paspaudus mygtuką (ar pasirinkus kitą straipsnį) */
+  /* kitas atsitiktinis straipsnis iš tos pačios svetainės (kalbos), nepaisant Random režimo */
+  function nextSame() { if (loading) return; clearTimeout(retryTimer); siteRandom(); }
+  /* pradėti straipsniai, kuriuos galima tęsti: pirma šios kalbos, tada kitų; naujausi pirma */
+  function startedToContinue() {
+    var list = [];
+    Object.keys(S.prog).forEach(function (l) { Object.keys(S.prog[l]).forEach(function (k) { list.push({ lang: l, p: S.prog[l][k] }); }); });
+    return list.sort(function (a, b) { return (b.lang === S.lang) - (a.lang === S.lang) || b.p.ts - a.p.ts; });
+  }
   function showEnded(x, back) {
     resetPage(); $("title").textContent = ""; $("title").hidden = true;
     body.innerHTML = '<div class="msg"><b>Straipsnis sunaikintas!</b>' + (x.full ? fmt(x.full) + ' gyvybių' : '') +
-      (x.reward ? rewardText(x.reward) : '') + (x.boost ? '<br>⚡ ×2 laikas +' + fmtDur(x.boost, true) : '') +
-      '<br><br><button class="primary" id="next">Kitas straipsnis</button>' + (back ? '<br><small id="backNote"></small>' : '') + '</div>';
-    $("next").onclick = randomArticle;
+      (x.reward ? rewardText(x.reward) : '') + (x.boost ? '<br>⚡ ×2 laikas +' + fmtDur(x.boost) : '') +
+      '<br><br><div class="endbtns"></div>' + (back ? '<small id="backNote"></small>' : '') + '</div>';
+    var box = body.querySelector(".endbtns"), timer, me = current;
+    var add = function (text, cls, title, fn) {
+      var b = document.createElement("button"); b.textContent = text; b.title = title || ""; if (cls) b.className = cls;
+      b.onclick = function () { clearTimeout(timer); fn(); }; box.appendChild(b); return b;
+    };
+    if (back) add("↩ Grįžti: " + (back.n || back.t), "primary", "", function () { goBack(back); });
+    add("➡ Kitas straipsnis: " + siteName(S.lang), back ? "" : "primary", "Kitas atsitiktinis straipsnis iš tos pačios svetainės (" + siteTitle(S.lang) + ")", nextSame);
+    var more = startedToContinue();
+    if (more.length) add("↻ Tęsti pradėtus straipsnius (" + more.length + ")", "", "Atidaro pradėtą straipsnį: " + (more[0].p.n || more[0].p.t) + " (" + siteTitle(more[0].lang) + ")", function () {
+      if (more[0].lang !== S.lang) switchLang(more[0].lang);
+      load(more[0].p.t);
+    });
     if (!back) return;
-    var btn = $("next"), note = $("backNote"), secs = 3, me = current;
-    btn.textContent = "↩ Grįžti: " + (back.n || back.t);
-    btn.onclick = function () { clearTimeout(timer); goBack(back); };
-    var other = document.createElement("button"); other.textContent = "Kitas straipsnis";
-    other.style.marginLeft = "8px"; other.onclick = function () { clearTimeout(timer); randomArticle(); };
-    btn.after(other);
-    var timer;
+    var note = $("backNote"), secs = 3;
     (function tick() {
       if (current !== me || !document.body.contains(note)) return;         // jau pasirinkta kas kita
       if (secs <= 0) return goBack(back);
