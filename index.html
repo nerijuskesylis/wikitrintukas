@@ -120,7 +120,6 @@
   /* šaltinio pasirinkimas: Vikipedija, Vikišaltiniai, Fandom… */
   #projBox { position:relative; min-width:120px; flex:0 0 auto; }
   #langBox { min-width:140px; }
-  @media (max-width: 1150px) { #rnd .lbl { display:none; } }
   @media (max-width: 1100px) { .brand { display:none; } }
   #lang { white-space:nowrap; }
   .head-stats { min-width:0; overflow:hidden; }
@@ -295,8 +294,7 @@
     #bank small { font-size:10px; }
     #bank b { font-size:15px; }
     #projBox, #langBox { order:4; flex:1 1 0; min-width:0; position:static; }
-    #rnd, #orig { order:5; }
-    #rnd .lbl { display:none; }          /* telefone tik 🎲, kad šaltinis, kalba ir mygtukas tilptų vienoje eilutėje */
+    #orig { order:5; }
     #projPanel, #langPanel, #setPanel { left:8px; right:8px; width:auto; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); }
     input[type=search], #ghForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
     .layout { display:block; padding:0 12px 130px; }
@@ -348,7 +346,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v76 · atnaujinta 2026-12-02 12:57</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v77 · atnaujinta 2026-12-02 12:58</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -372,7 +370,7 @@
       <div id="langList"></div>
     </div>
   </div>
-  <button id="rnd" class="primary" title="Atsitiktinis straipsnis">🎲<span class="lbl"> Atsitiktinis</span></button>
+
   <button id="orig" disabled title="Atveria tikrą šį straipsnį originalioje svetainėje naujame skirtuke">↗<span class="lbl"> Eiti į originalų straipsnį</span></button>
   <div class="head-stats"><div id="wikiLeft">–</div><div>Sunaikinta straipsnių: <b id="destroyed">0</b></div></div>
   <div id="setBox">
@@ -3417,7 +3415,6 @@
     $("more").setAttribute("aria-expanded", open); $("more").setAttribute("aria-label", open ? "Suskleisti" : "Rodyti daugiau");
   }
   $("more").onclick = function () { openDrawer(!$("side").classList.contains("open")); };
-  $("rnd").onclick = randomArticle;
   $("orig").onclick = function () {
     if (current) window.open(current.url || siteBase(S.lang) + "/wiki/" + encodeURIComponent(current.title.replace(/ /g, "_")), "_blank", "noopener");
   };
