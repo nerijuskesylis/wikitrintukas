@@ -346,7 +346,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v69 · atnaujinta 2026-12-02 10:09</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v70 · atnaujinta 2026-12-02 11:33</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -522,7 +522,8 @@
   function fillStarted(b, pct) {
     var w = pct > 0 ? Math.min(100, Math.max(pct, 1.5)) : 0, title = b.title.replace(/ — ištrinta [\d,.]+ %$/, "");
     b.style.setProperty("--p", w.toFixed(2) + "%");
-    b.title = title + " — ištrinta " + pct.toFixed(1).replace(".", ",") + " %";
+    if (b.className === "now") return;      // dabar trinamo straipsnio eiga keistųsi nuolat – pasikeitęs title uždarytų (mirksintų) pasiūlą
+    b.title = title +" — ištrinta " + pct.toFixed(1).replace(".", ",") + " %";
   }
   /* visų šaltinių ir kalbų nebaigti straipsniai. Pradėtas ir dabar trinamas straipsnis taip pat rodomas (viršuje, su gyva eiga),
      o kiti – naujausi pirma. Pasikeitus tik eigai atnaujinamas tik spalvos plotis, kad sąrašo mygtukai nepersidėliotų paspaudžiant. */
