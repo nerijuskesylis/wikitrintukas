@@ -170,7 +170,7 @@
   #findSet input[type=search] { flex:1; min-width:0; }
   #now small { display:block; font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #nowLeft { display:none; }               /* likusių straipsnių skaičius – tik telefone (kompiuteryje jis rodomas dešinėje viršuje) */
-  /* laikant nuspaudus pelę ar pirštą trintukai trina dvigubai greičiau */
+  /* kol įjungta varnelė „Naudoti“ ir yra sukaupto laiko, trintukai trina dvigubai greičiau */
   #boost { position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:20; padding:3px 12px; border-radius:12px; background:#f59e0b; color:#fff; font-weight:700; font-size:13px; pointer-events:none; box-shadow:0 2px 8px rgba(0,0,0,.2); }
   #now b { display:block; font:400 20px/1.3 "Linux Libertine", Georgia, "Times New Roman", serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #title { font:400 30px/1.25 "Linux Libertine", Georgia, "Times New Roman", serif; border-bottom:1px solid var(--line); margin:0 0 4px; padding-bottom:4px; }
@@ -364,11 +364,11 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v82 · atnaujinta 2026-12-02 15:29</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v83 · atnaujinta 2026-12-02 16:48</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
-  <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
+  <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
-    <label class="bankSw" title="Naudoti ×2 laiką laikant nuspaudus. Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
+    <label class="bankSw" title="Naudoti ×2 laiką: kol įjungta, trintukai trina 2 kartus greičiau. Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
   </div>
   <div id="projBox">
     <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button>
@@ -418,8 +418,8 @@
       </fieldset>
       <fieldset id="boostSet">
         <legend>Greičio ×2 laikas</legend>
-        <label><input type="checkbox" id="boostOn"> ⚡ Naudoti ×2 laiką laikant nuspaudus</label>
-        <div class="sub">Išjungus, netyčia laikant nuspaudus sukauptas laikas neeikvojamas. Už sunaikintus straipsnius jis kaupiasi ir toliau.</div>
+        <label><input type="checkbox" id="boostOn"> ⚡ Naudoti ×2 laiką</label>
+        <div class="sub">Kol įjungta, trintukai patys trina 2 kartus greičiau – laikyti nuspaudus nereikia. Išjungus, sukauptas laikas neeikvojamas. Už sunaikintus straipsnius jis kaupiasi ir toliau.</div>
       </fieldset>
       <div id="fileBox">
         <h5>Progreso failas</h5>
@@ -3390,11 +3390,12 @@
     var it = itemAt(ev.target);
     return !it || it.box ? imageAt(ev.clientX, ev.clientY) || it : it;
   }
-  /* paspaudimų nebėra: laikant nuspaudus pelę ar pirštą bet kur lange (ne viršuje ir ne skydelyje) trintukai trina dvigubai greičiau, kol yra sukaupto ×2 laiko (S.boost, sekundėmis).
+  /* ×2 greitis: kol įjungta varnelė „Naudoti“ (S.boostOn) ir yra sukaupto ×2 laiko (S.boost, sekundėmis), trintukai trina dvigubai greičiau.
+     Laikyti nuspaudus nebereikia; laikymas (holding) naudojamas tik tam, kad ilgas paspaudimas telefone neatvertų meniu.
      Telefone pradėjus slinkti puslapį naršyklė laikymą nutraukia (pointercancel). Nuorodos straipsnyje neatsidaro. */
   var holding = false;
-  function boostOn() { return S.boostOn !== false; }          // varnelė nustatymuose; pagal nutylėjimą įjungta
-  function boosting() { return holding && boostOn() && (S.boost || 0) > 0 && !!current && !current.done; }
+  function boostOn() { return S.boostOn === true; }          // varnelė; pagal nutylėjimą išjungta, kad sukauptas laikas neišeikvotų savaime
+  function boosting() { return boostOn() && (S.boost || 0) > 0 && !!current && !current.done; }
   function showBoost() { $("boost").hidden = !boosting(); }       // ×2 rodoma tik kol tikrai taikomas
   function setHold(on) { if (holding === on) return; holding = on; showBoost(); }
   /* sukauptas ×2 laikas: vienas vienetas su vienu skaičiumi po kablelio → „9,3 s“, „2,1 min.“, „1,1 val.“, „1,2 d.“ */
@@ -3472,8 +3473,8 @@
     var now = Date.now(), dt = Math.max(0, Math.min(CATCH_UP, (now - last) / 1000)); last = now;
     retryImages(now);
     if (current && !current.done) {
-      /* laikant nuspaudus ×2, bet tik tiek, kiek sukaupta bonuso laiko (jis mažėja po sekundę per sekundę) */
-      var fast = holding && boostOn() && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
+      /* įjungus ×2 – dvigubai greičiau, bet tik tiek, kiek sukaupta bonuso laiko (jis mažėja po sekundę per sekundę) */
+      var fast = boostOn() && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
       if (fast > 0) S.boost -= fast;
       acc += perSec() * (dt + fast);
       acc = eraseNext(acc).rest;
