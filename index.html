@@ -348,7 +348,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v74 · atnaujinta 2026-12-02 12:24</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v75 · atnaujinta 2026-12-02 12:55</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2793,7 +2793,16 @@
     openLangs(false);
     S.rand = null;                                   // pasirinkus konkrečią kalbą Random išjungiamas
     if (v === S.lang) { save(); showStats(); return; }
-    switchLang(v); randomArticle();
+    snapshot(); switchLang(v); showPick();           // užduotis pati nepradedama – pradedama mygtuku arba pasirinkus straipsnį
+  }
+  /* pasirinkus kalbą iš sąrašo straipsnis neatidaromas: rodomas pasiūlymas pradėti */
+  function showPick() {
+    current = null; items = []; left = full = 0; hover = null; showBar();
+    resetPage(); $("title").textContent = "";
+    body.innerHTML = '<div class="msg"><b></b><br>Pasirinkta svetainė. Užduotis nepradėta.<div class="endbtns"><button type="button" class="primary"></button></div></div>';
+    body.querySelector("b").textContent = siteTitle(S.lang);
+    var go = body.querySelector("button"); go.textContent = "🎲 Pradėti atsitiktinį straipsnį"; go.onclick = function () { randomArticle(); };
+    window.scrollTo(0, 0); render(); showStarted();
   }
   /* pakeičia svetainę (kalbą ar šaltinį); kurį straipsnį atverti, nusprendžia iškvietėjas.
      random – svetainę parinko Random, todėl ji neįsimenama kaip paskutinė paties žaidėjo pasirinkta to šaltinio svetainė */
