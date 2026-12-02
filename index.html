@@ -348,7 +348,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v75 · atnaujinta 2026-12-02 12:55</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v76 · atnaujinta 2026-12-02 12:57</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2695,7 +2695,7 @@
     openProj(false); openLangs(false);
     save(); S.rand = { proj: scope, level: level }; S.randLevel = level;
     seq++; clearTimeout(retryTimer); loading = false; queue = []; backoff = 0;       // nutraukiama, kas dar buvo kraunama
-    randomArticle(); save(); buildProj(); showStats();
+    snapshot(); showPick(); save(); buildProj(); showStats();       // užduotis nepradedama – pradedama mygtuku
   }
   function difficulty(l) {
     var hp = letterHp(l), level = levelOf(l), times = Math.round(hp / LATIN_HP);
@@ -2799,8 +2799,9 @@
   function showPick() {
     current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "";
-    body.innerHTML = '<div class="msg"><b></b><br>Pasirinkta svetainė. Užduotis nepradėta.<div class="endbtns"><button type="button" class="primary"></button></div></div>';
-    body.querySelector("b").textContent = siteTitle(S.lang);
+    body.innerHTML = '<div class="msg"><b></b><br><span></span> Užduotis nepradėta.<div class="endbtns"><button type="button" class="primary"></button></div></div>';
+    body.querySelector("span").textContent = randomOn() ? "Random režimas įjungtas." : "Pasirinkta svetainė.";
+    body.querySelector("b").textContent = randomOn() ? "🎲 Random" : siteTitle(S.lang);
     var go = body.querySelector("button"); go.textContent = "🎲 Pradėti atsitiktinį straipsnį"; go.onclick = function () { randomArticle(); };
     window.scrollTo(0, 0); render(); showStarted();
   }
