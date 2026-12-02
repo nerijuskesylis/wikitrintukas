@@ -247,6 +247,13 @@
   #started button .sreset:hover { opacity:1; }
   @media (min-width: 901px) { #started button .sreset { display:inline-block; } }          /* „Atstatyti“ – tik kompiuterio versijoje; telefone – ilgas palaikymas */
   #started button .askbox { display:none; }
+  #startedBox h5 { display:flex; align-items:center; gap:8px; }
+  #resetAll { margin-left:auto; padding:2px 8px; font-size:11px; font-weight:600; text-transform:none; letter-spacing:0; color:#b32424; }
+  #resetAsk { margin:0 0 8px; padding:8px; border:1px solid #f0b4b4; border-radius:4px; background:#fff5f5; font-size:12px; line-height:1.4; }
+  #resetAsk[hidden] { display:none; }
+  #resetAsk .row { display:flex; gap:6px; margin-top:6px; }
+  #resetAsk .row button { flex:1; font-weight:700; color:#fff; border:0; padding:8px 0; }
+  #resetAsk .yes { background:#2e9e5b; } #resetAsk .no { background:#d64545; }
   #started button.ask { flex-wrap:wrap; padding:0; overflow:hidden; background:#fff; }
   #started button.ask > :not(.askbox) { display:none; }
   #started button.ask .askbox { display:flex; flex-wrap:wrap; width:100%; }
@@ -364,7 +371,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v86 · atnaujinta 2026-12-02 17:20</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v87 · atnaujinta 2026-12-02 18:31</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -457,7 +464,7 @@
       <div class="sub" id="ghTime" hidden></div>
     </div>
     <div class="box" id="shopBox"><h5>Patobulinimai</h5><div id="shop"></div></div>
-    <div class="box" id="startedBox" hidden><h5>Pradėti straipsniai (<span id="startedN">0</span>)</h5><div id="started"></div></div>
+    <div class="box" id="startedBox" hidden><h5>Pradėti straipsniai (<span id="startedN">0</span>)<button type="button" id="resetAll" title="Atstatyti visus pradėtus straipsnius: nuimti jų ištrintą progresą, taškus ir bonusus">🗑 Ištrinti visus</button></h5><div id="resetAsk" hidden></div><div id="started"></div></div>
     <div class="box">
       <button id="statsToggle" type="button" aria-controls="stats"></button>
       <div id="stats" hidden>
@@ -553,9 +560,43 @@
     if (S.last && S.last[S.lang] && norm(S.last[S.lang]) === key) delete S.last[S.lang];
     if (S.back && S.back.to === S.lang && S.back.tt === key) S.back = null;
     dirty = false; statsChanged = true;
+    if (resetAll) { resetAll.n++; resetAll.hp += g; resetAll.chars += nChars; resetAll.words += d.words; save(); render(); showStats(); setTimeout(nextReset, 0); return; }
     showPick("↺ Straipsnis atstatytas", "„" + name + "“ grįžo į bendrą krūvą. Nuimta: " + fmt(g) + " gyvybių, " + fmt(nChars) + " simbolių, " + fmt(d.words) + " žodžių.");
     save(); render(); showStats();
   }
+  /* „🗑 Ištrinti visus“: visi pradėti straipsniai atstatomi po vieną (kiekvienas atidaromas, kad būtų galima suskaičiuoti, ką atimti) */
+  var resetAll = null, resetDog = 0;
+  function allStarted() {
+    var list = [];
+    if (current && !current.done && items.length && left < full) list.push({ lang: S.lang, t: current.title });
+    Object.keys(S.prog).forEach(function (l) {
+      Object.keys(S.prog[l]).forEach(function (k) { if (!(list.length && l === S.lang && k === norm(current.title))) list.push({ lang: l, t: S.prog[l][k].t || k }); });
+    });
+    return list;
+  }
+  function startResetAll() {
+    var list = allStarted();
+    if (!list.length || resetAll) return;
+    resetAll = { list: list, total: list.length, n: 0, skipped: 0, hp: 0, chars: 0, words: 0 };
+    nextReset();
+  }
+  function nextReset() {
+    if (!resetAll) return;
+    if (loading) { setTimeout(nextReset, 300); return; }
+    var x = resetAll.list.shift(), box = $("resetAsk");
+    if (!x) {
+      var r = resetAll; resetAll = null; box.hidden = true; clearTimeout(resetDog);
+      showPick("↺ Visi pradėti straipsniai atstatyti", "Atstatyta: " + fmt(r.n) + " straipsn. Nuimta: " + fmt(r.hp) + " gyvybių, " + fmt(r.chars) + " simbolių, " + fmt(r.words) + " žodžių." +
+        (r.skipped ? " Nepavyko atidaryti: " + fmt(r.skipped) + " (liko sąraše)." : ""));
+      return;
+    }
+    box.hidden = false; box.textContent = "Atstatoma " + (resetAll.total - resetAll.list.length) + " iš " + resetAll.total + ": " + x.t + "…";
+    var mine = resetAll.total - resetAll.list.length;
+    clearTimeout(resetDog); resetDog = setTimeout(function () { if (resetAll && resetAll.total - resetAll.list.length === mine) { resetWant = null; resetSkip(); } }, 30000);      // užstrigus – praleidžiama
+    resetStarted(x.lang, x.t);
+  }
+  /* nepavykus atidaryti straipsnio (nėra interneto ar jis ištrintas svetainėje), jis praleidžiamas */
+  function resetSkip() { if (!resetAll) return false; resetAll.skipped++; setTimeout(nextReset, 0); return true; }
   /* mygtukas „Atstatyti“: dabar trinamas straipsnis atstatomas iš karto, kitas – pirma atidaromas */
   function resetStarted(lang, title) {
     if (loading) return;
@@ -2403,6 +2444,7 @@
     }).catch(function (e) {
       if (my !== seq) return;
       loading = false; resetWant = null;
+      if (resetSkip()) return;
       if (e.missing && random) return siteRandom();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
       if (e.missing) {
         body.innerHTML = '<div class="msg">Tokio straipsnio nėra.<br><small></small><br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
@@ -3523,6 +3565,17 @@
     $("more").setAttribute("aria-expanded", open); $("more").setAttribute("aria-label", open ? "Suskleisti" : "Rodyti daugiau");
   }
   $("more").onclick = function () { openDrawer(!$("side").classList.contains("open")); };
+  $("resetAll").onclick = function () {
+    var n = allStarted().length, box = $("resetAsk");
+    if (!n || resetAll) return;
+    box.hidden = false; box.textContent = "";
+    var q = document.createElement("div"), row = document.createElement("div"), yes = document.createElement("button"), no = document.createElement("button");
+    q.textContent = "Ar tikrai norite ištrinti visus " + n + " pradėtus straipsnius? Bus nuimti jų taškai, simboliai ir kiti ištrinti dalykai, o straipsniai grįš į bendrą krūvą.";
+    row.className = "row"; yes.type = no.type = "button"; yes.className = "yes"; no.className = "no"; yes.textContent = "✔ Taip"; no.textContent = "✖ Ne";
+    yes.onclick = function () { startResetAll(); };
+    no.onclick = function () { box.hidden = true; };
+    row.appendChild(yes); row.appendChild(no); box.appendChild(q); box.appendChild(row);
+  };
   $("startBtn").onclick = function () {          // telefone atveria skydelį ir parodo pradėtų straipsnių sąrašą; dar kartą paspaudus – suskleidžia
     if ($("side").classList.contains("open")) { openDrawer(false); return; }
     openDrawer(true);
