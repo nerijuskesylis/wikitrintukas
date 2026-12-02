@@ -345,7 +345,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v67 · atnaujinta 2026-12-02 09:59</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v68 · atnaujinta 2026-12-02 10:04</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2085,7 +2085,6 @@
       [["kalbos užbaigimas " + sharePct(r.langShare), r.lang], ["bendras užbaigimas " + sharePct(r.totalShare), r.total],
        ["sunaikinti straipsniai", r.count]].map(function (x) { return "<br>" + x[0] + " +" + num(x[1]); }).join("");
   }
-  /* sunaikinimo langas; naujas straipsnis prasideda tik paspaudus mygtuką (ar pasirinkus kitą straipsnį) */
   /* kitas atsitiktinis straipsnis iš tos pačios svetainės (kalbos), nepaisant Random režimo */
   function nextSame() { if (loading) return; clearTimeout(retryTimer); siteRandom(); }
   /* pradėti straipsniai, kuriuos galima tęsti: pirma šios kalbos, tada kitų; naujausi pirma */
@@ -2094,15 +2093,17 @@
     Object.keys(S.prog).forEach(function (l) { Object.keys(S.prog[l]).forEach(function (k) { list.push({ lang: l, p: S.prog[l][k] }); }); });
     return list.sort(function (a, b) { return (b.lang === S.lang) - (a.lang === S.lang) || b.p.ts - a.p.ts; });
   }
+  /* sunaikinimo langas; naujas straipsnis prasideda tik paspaudus mygtuką (ar pasirinkus kitą straipsnį). Į ankstesnį straipsnį
+     (iš kurio buvo atidarytas pradėtas) automatiškai negrįžtama – tik paspaudus „Grįžti“ */
   function showEnded(x, back) {
     resetPage(); $("title").textContent = ""; $("title").hidden = true;
     body.innerHTML = '<div class="msg"><b>Straipsnis sunaikintas!</b>' + (x.full ? fmt(x.full) + ' gyvybių' : '') +
       (x.reward ? rewardText(x.reward) : '') + (x.boost ? '<br>⚡ ×2 laikas +' + fmtDur(x.boost) : '') +
-      '<br><br><div class="endbtns"></div>' + (back ? '<small id="backNote"></small>' : '') + '</div>';
-    var box = body.querySelector(".endbtns"), timer, me = current;
+      '<br><br><div class="endbtns"></div></div>';
+    var box = body.querySelector(".endbtns");
     var add = function (text, cls, title, fn) {
       var b = document.createElement("button"); b.textContent = text; b.title = title || ""; if (cls) b.className = cls;
-      b.onclick = function () { clearTimeout(timer); fn(); }; box.appendChild(b); return b;
+      b.onclick = fn; box.appendChild(b); return b;
     };
     if (back) add("↩ Grįžti: " + (back.n || back.t), "primary", "", function () { goBack(back); });
     add("➡ Kitas straipsnis: " + siteName(S.lang), back ? "" : "primary", "Kitas atsitiktinis straipsnis iš tos pačios svetainės (" + siteTitle(S.lang) + ")", nextSame);
@@ -2111,14 +2112,6 @@
       if (more[0].lang !== S.lang) switchLang(more[0].lang);
       load(more[0].p.t);
     });
-    if (!back) return;
-    var note = $("backNote"), secs = 3;
-    (function tick() {
-      if (current !== me || !document.body.contains(note)) return;         // jau pasirinkta kas kita
-      if (secs <= 0) return goBack(back);
-      note.textContent = "Grįžtama po " + secs-- + " s…";
-      timer = setTimeout(tick, 1000);
-    })();
   }
 
   /* sunaikintas straipsnis atrodo taip, lyg jo niekada nebūtų buvę */
