@@ -346,7 +346,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v77 · atnaujinta 2026-12-02 12:58</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v78 · atnaujinta 2026-12-02 13:02</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2785,7 +2785,7 @@
   function openLangs(open) {
     $("langPanel").hidden = !open; $("lang").setAttribute("aria-expanded", open);
     if (!open) return;
-    $("langFind").value = ""; langSig = ""; buildLangs(); $("langList").scrollTop = 0; $("langFind").focus(); fetchCounts();
+    $("langFind").value = ""; langSig = ""; buildLangs(); $("langList").scrollTop = 0; if (window.matchMedia && matchMedia("(pointer: fine)").matches) $("langFind").focus(); fetchCounts();       // telefone klaviatūra neiššoka savaime – tik paspaudus paieškos laukelį
   }
   function chooseLang(v) {
     openLangs(false);
