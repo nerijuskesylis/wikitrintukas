@@ -364,7 +364,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v81 · atnaujinta 2026-12-02 15:26</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v82 · atnaujinta 2026-12-02 15:29</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -547,7 +547,7 @@
     Object.keys(d.chars).forEach(function (c) { T.chars[c] = (T.chars[c] || 0) - d.chars[c]; if (T.chars[c] <= 0) delete T.chars[c]; });
     charSum = Object.keys(T.chars).reduce(function (s, c) { return s + T.chars[c]; }, 0);
     ["words", "images", "px", "lines", "linePx", "boxes", "boxPx"].forEach(function (k) { T[k] = Math.max(0, (T[k] || 0) - d[k]); });
-    S.total = Math.max(0, S.total - g); S.money = Math.max(0, S.money - g);          // taškų neina nuimti žemiau nulio
+    S.total = Math.max(0, S.total - g); S.money -= g;          // taškai gali nukristi ir žemiau nulio (skola, kol vėl uždirbama)
     var key = norm(current.title), name = current.name || current.title;
     delete started()[key];
     if (S.last && S.last[S.lang] && norm(S.last[S.lang]) === key) delete S.last[S.lang];
