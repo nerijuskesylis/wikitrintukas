@@ -72,7 +72,6 @@
   #hframe[hidden] { display:none; }
   #article.onimg, #article.onimg * { cursor:pointer; }
   header button { white-space:nowrap; }
-  header .search { min-width:260px; }
   /* kalbų sąrašas */
   #langBox { position:relative; min-width:0; flex:0 1 190px; }
   #lang { width:100%; overflow:hidden; text-overflow:ellipsis; text-align:left; font-weight:400; background:#fff; }
@@ -116,7 +115,6 @@
   /* šaltinio pasirinkimas: Vikipedija, Vikišaltiniai, Fandom… */
   #projBox { position:relative; min-width:120px; flex:0 0 auto; }
   #langBox { min-width:140px; }
-  @media (max-width: 1250px) { header .search { min-width:180px; } }
   @media (max-width: 1150px) { #rnd .lbl { display:none; } }
   @media (max-width: 1100px) { .brand { display:none; } }
   #lang { white-space:nowrap; }
@@ -154,6 +152,14 @@
   #orderSet legend, #foldSet legend, #fileBox h5 { padding:0; margin:0 0 8px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
   #orderSet label, #foldSet label { display:flex; align-items:center; gap:8px; cursor:pointer; }
   #now { min-width:90px; flex:0 1 300px; line-height:1.3; }
+  /* sukauptas ×2 laikas (ten, kur buvo paieška) */
+  #bank { flex:none; min-width:150px; padding:3px 10px; border:1px solid var(--line); border-radius:4px; background:#fff; line-height:1.3; }
+  #bank small { display:block; font-size:11px; color:var(--mute); white-space:nowrap; }
+  #bank b { display:block; font-size:16px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #bank.on { background:#fff4dd; border-color:#f59e0b; }
+  #bank.on b { color:#b45309; }
+  #findSet .search { max-width:none; }
+  #findSet input[type=search] { flex:1; min-width:0; }
   #now small { display:block; font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #nowLeft { display:none; }               /* likusių straipsnių skaičius – tik telefone (kompiuteryje jis rodomas dešinėje viršuje) */
   /* laikant nuspaudus pelę ar pirštą trintukai trina dvigubai greičiau */
@@ -272,7 +278,9 @@
     #nowLeft { display:inline; }
     #boost { top:auto; bottom:90px; }
     #setBox { order:2; margin-left:auto; position:static; }
-    header .search { order:3; flex:1 1 100%; min-width:0; max-width:none; }
+    #bank { order:2; min-width:0; padding:2px 8px; }
+    #bank small { font-size:10px; }
+    #bank b { font-size:14px; }
     #projBox, #langBox { order:4; flex:1 1 0; min-width:0; position:static; }
     #rnd, #orig { order:5; }
     #rnd .lbl { display:none; }          /* telefone tik 🎲, kad šaltinis, kalba ir mygtukas tilptų vienoje eilutėje */
@@ -327,13 +335,11 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v59 · atnaujinta 2026-12-02 09:14</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v60 · atnaujinta 2026-12-02 09:30</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
-  <form class="search" id="searchForm">
-    <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
-    <datalist id="hits"></datalist>
-    <button type="submit">Atverti</button>
-  </form>
+  <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
+    <small>⚡ Greičio ×2 laikas</small><b id="bankTime">0 s</b>
+  </div>
   <div id="projBox">
     <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button>
     <div id="projPanel" hidden><div id="projList"></div></div>
@@ -358,6 +364,15 @@
   <div id="setBox">
     <button type="button" id="gear" title="Nustatymai" aria-label="Nustatymai" aria-haspopup="true" aria-expanded="false">⚙</button>
     <div id="setPanel" hidden>
+      <fieldset id="findSet">
+        <legend>Ieškoti straipsnio</legend>
+        <form class="search" id="searchForm">
+          <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
+          <datalist id="hits"></datalist>
+          <button type="submit">Atverti</button>
+        </form>
+        <div class="sub">Ieškoma pasirinktoje svetainėje. Galima įrašyti ir straipsnio pavadinimą, adresą ar numerį.</div>
+      </fieldset>
       <fieldset id="orderSet">
         <legend>Trynimo tvarka</legend>
         <label><input type="radio" name="order" value="top"> ⬇ Iš viršaus į apačią</label>
@@ -1999,13 +2014,15 @@
     root.classList.toggle("onimg", !!(hover && hover.size && hover.hp > 0));
   }
 
+  var BOOST_PER = 100000;       // kiek straipsnio gyvybių duoda 1 sekundę greičio ×2 laiko
   function finished() {
     if (!current || current.done) return;
     current.done = true; left = 0;
     S.destroyed++; markGone(current.title); delete started()[norm(current.title)];
-    var r = reward(full);
+    var r = reward(full), boost = full / BOOST_PER;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos
     S.money += r.lang + r.total + r.count;
-    (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r };       // kad langas liktų ir perkrovus puslapį
+    S.boost = (S.boost || 0) + boost;
+    (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r, boost: boost };       // kad langas liktų ir perkrovus puslapį
     var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
     S.back = null;
     save();
@@ -2055,7 +2072,7 @@
   function showEnded(x, back) {
     resetPage(); $("title").textContent = ""; $("title").hidden = true;
     body.innerHTML = '<div class="msg"><b>Straipsnis sunaikintas!</b>' + (x.full ? fmt(x.full) + ' gyvybių' : '') +
-      (x.reward ? rewardText(x.reward) : '') +
+      (x.reward ? rewardText(x.reward) : '') + (x.boost ? '<br>⚡ ×2 laikas +' + fmtDur(x.boost, true) : '') +
       '<br><br><button class="primary" id="next">Kitas straipsnis</button>' + (back ? '<br><small id="backNote"></small>' : '') + '</div>';
     $("next").onclick = randomArticle;
     if (!back) return;
@@ -3139,6 +3156,9 @@
     $("orig").disabled = !current;
     $("money").textContent = fmt(S.money);
     $("total").textContent = fmt(S.total);
+    var bt = fmtDur(S.boost || 0), on = holding && (S.boost || 0) > 0 && !!current && !current.done;
+    if ($("bankTime").textContent !== bt) $("bankTime").textContent = bt;
+    $("bank").classList.toggle("on", on);
     [].forEach.call($("shop").children, function (row) {
       var u = SHOP.filter(function (x) { return x.id === row.dataset.id; })[0], l = lv(u.id), maxed = u.max && l >= u.max, b = row.querySelector("button");
       row.querySelector("b").textContent = u.name + (u.max ? "" : " (" + l + ")");
@@ -3167,10 +3187,17 @@
     var it = itemAt(ev.target);
     return !it || it.box ? imageAt(ev.clientX, ev.clientY) || it : it;
   }
-  /* paspaudimų nebėra: laikant nuspaudus pelę ar pirštą bet kur lange (ne viršuje ir ne skydelyje) trintukai trina dvigubai greičiau.
+  /* paspaudimų nebėra: laikant nuspaudus pelę ar pirštą bet kur lange (ne viršuje ir ne skydelyje) trintukai trina dvigubai greičiau, kol yra sukaupto ×2 laiko (S.boost, sekundėmis).
      Telefone pradėjus slinkti puslapį naršyklė laikymą nutraukia (pointercancel). Nuorodos straipsnyje neatsidaro. */
   var holding = false;
-  function setHold(on) { if (holding === on) return; holding = on; $("boost").hidden = !on; }
+  function showBoost() { $("boost").hidden = !(holding && (S.boost || 0) > 0 && current && !current.done); }       // ×2 rodoma tik kol tikrai taikomas
+  function setHold(on) { if (holding === on) return; holding = on; showBoost(); }
+  /* sukauptas ×2 laikas: sekundės → „1 val. 23 min. 05 s“; gain – gautas laikas (mažesnis nei 10 s rodomas su dešimtosiomis) */
+  function fmtDur(sec, gain) {
+    if (gain && sec < 10) return sec.toFixed(1).replace(".", ",") + " s";
+    var s = Math.floor(sec), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60, p = function (x) { return (x < 10 ? "0" : "") + x; };
+    return h ? h + " val. " + p(m) + " min. " + p(r) + " s" : m ? m + " min. " + p(r) + " s" : r + " s";
+  }
   document.addEventListener("pointerdown", function (ev) {
     if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, #side, button, input, select, textarea, label")) return;      // bet kur lange, išskyrus viršų, skydelį ir valdiklius
     mouseX = ev.clientX; mouseY = ev.clientY;
@@ -3239,7 +3266,10 @@
     var now = Date.now(), dt = Math.max(0, Math.min(CATCH_UP, (now - last) / 1000)); last = now;
     retryImages(now);
     if (current && !current.done) {
-      acc += perSec() * (holding ? 2 : 1) * dt;
+      /* laikant nuspaudus ×2, bet tik tiek, kiek sukaupta bonuso laiko (jis mažėja po sekundę per sekundę) */
+      var fast = holding && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
+      if (fast > 0) S.boost -= fast;
+      acc += perSec() * (dt + fast);
       acc = eraseNext(acc).rest;
       var w = S.scroll && !document.hidden && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
       if (w) {
@@ -3248,7 +3278,7 @@
       }
     } else acc = 0;
     if (S.collapse && foldDirty && current && now - foldTime > 300) refold();
-    showBar(); render();
+    showBoost(); showBar(); render();
   }
   setInterval(step, 100);
   /* neaktyviame (sumažintame ar uždengtame) lange naršyklė puslapio laikmačius retina iki karto per sekundę ar net per minutę,
@@ -3326,7 +3356,7 @@
     e.preventDefault();
     var v = $("q").value.trim(), p = projOf(S.lang), key = S.lang;
     if (!v) return;
-    $("q").value = ""; $("q").blur();
+    $("q").value = ""; $("q").blur(); openSettings(false);
     if (hitIds[v]) return load(hitIds[v]);
     if (p === "stackexchange") {
       var m = /\/questions\/(\d+)/.exec(v) || /^(\d+)$/.exec(v);
