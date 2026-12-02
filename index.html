@@ -319,7 +319,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v56 · atnaujinta 2026-12-01 14:51</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v57 · atnaujinta 2026-12-02 09:03</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -2593,7 +2593,8 @@
     row.type = "button"; row.className = "lrow" + (l[0] === S.lang ? " cur" : "") + (isFull(l[0]) ? " full" : ""); row.dataset.code = l[0]; row.title = langName(l);
     var name = el("span", "lname"), info = el("span", "linfo"), bar = el("span", "lbar"), fill = el("i");
     name.appendChild(el("span", "", langName(l))); name.appendChild(difficulty(l));
-    var count = el("span", "", n ? "Straipsnių: " + (isExact(l[0]) ? "" : "≈") + n.toLocaleString("lt-LT") : "Straipsnių skaičius nežinomas"), up = (S.growth || {})[l[0]];
+    var count = el("span", "", n ? "Liko straipsnių: " + (isExact(l[0]) ? "" : "≈") + Math.max(0, n - g).toLocaleString("lt-LT") : "Straipsnių skaičius nežinomas"), up = (S.growth || {})[l[0]];
+    if (n) count.title = "Iš viso straipsnių: " + (isExact(l[0]) ? "" : "≈") + n.toLocaleString("lt-LT");
     if (up) count.appendChild(el("em", up < 0 ? "down" : "", (up > 0 ? "+" : "−") + Math.abs(up).toLocaleString("lt-LT")));       // pokytis per parą
     info.appendChild(count);
     info.appendChild(el("span", "", (g ? g.toLocaleString("lt-LT") + " sunaikinta · " : "") + (g && !n ? "" : donePct(l[0]))));
