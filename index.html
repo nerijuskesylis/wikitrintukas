@@ -242,6 +242,17 @@
   #stip { position:fixed; z-index:50; max-width:min(420px, 92vw); padding:4px 8px; font-size:12px; line-height:1.35; color:#fff; background:#222; border-radius:4px; pointer-events:none; box-shadow:0 2px 8px rgba(0,0,0,.3); }
   #stip[hidden] { display:none; }
   #started button:hover { filter:brightness(.97); }
+  #started button { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  #started button .sreset { display:none; flex:none; padding:0 4px; align-self:center; opacity:.5; cursor:pointer; font-size:12px; }
+  #started button .sreset:hover { opacity:1; }
+  @media (min-width: 901px) { #started button .sreset { display:inline-block; } }          /* „Atstatyti“ – tik kompiuterio versijoje; telefone – ilgas palaikymas */
+  #started button .askbox { display:none; }
+  #started button.ask { flex-wrap:wrap; padding:0; overflow:hidden; background:#fff; }
+  #started button.ask > :not(.askbox) { display:none; }
+  #started button.ask .askbox { display:flex; flex-wrap:wrap; width:100%; }
+  #started button .askbox .q { flex:1 1 100%; padding:5px 8px 3px; font-size:12px; color:var(--mute); white-space:normal; overflow:visible; }
+  #started button .askbox .yes, #started button .askbox .no { flex:1 1 50%; text-align:center; padding:10px 0; font-weight:700; color:#fff; cursor:pointer; white-space:nowrap; }
+  #started button .askbox .yes { background:#2e9e5b; } #started button .askbox .no { background:#d64545; }
   #started button span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #started button em { font-style:normal; font-size:11px; color:var(--mute); white-space:nowrap; align-self:center; }
   #started button.now { background:#eaf3ff; border-color:var(--link); font-weight:600; }      /* dabar trinamas straipsnis */
@@ -353,7 +364,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v80 · atnaujinta 2026-12-02 15:09</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v81 · atnaujinta 2026-12-02 15:26</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -516,6 +527,44 @@
     dirty = false;
     if (left <= 0) finished();
   }
+  /* ---------- pradėto straipsnio atstatymas: nuimama viskas, ką jis davė (gyvybių taškai, simboliai, žodžiai, nuotraukos, linijos, rėmeliai) ----------
+     Pradėtas straipsnis atidaromas (tada iš išsaugotos eigos atkuriama, kas ištrinta), iš jo būsenos suskaičiuojama ištrinta dalis ir ji atimama iš bendros apskaitos.
+     Pradėtos kitos kalbos ar atidaryto straipsnio premijos (greičio ×2 laikas) nekeičiamos. Kuri raidė žodyje buvo ištrinta, nežinoma, todėl dalinai ištrintuose žoduose raidės parenkamos pagal tą pačią tvarką. */
+  var resetWant = null;
+  function undoProgress() {
+    if (!current || current.done || !items.length) return;
+    var g = Math.max(0, full - left), d = { chars: {}, words: 0, images: 0, px: 0, lines: 0, linePx: 0, boxes: 0, boxPx: 0 }, nChars = 0;
+    var addc = function (c) { d.chars[c] = (d.chars[c] || 0) + 1; nChars++; };
+    items.forEach(function (it) {
+      if (it.hp >= it.max) return;
+      var now = it.hp / it.max, dead = it.hp <= 0;
+      if (it.word) { split(it); it.order.slice(0, hiddenCount(it, now)).forEach(function (i) { addc(it.chars[i]); }); if (dead) d.words++; }
+      else if (it.size) { var n = it.size.w * it.size.h; d.px += Math.round((1 - now) * n); if (dead) d.images++; }
+      else if (it.box) { if (dead) { d.boxes++; d.boxPx += it.area; } }
+      else if (it.len !== undefined) { if (dead) { d.lines++; d.linePx += it.len; } }
+      else { var n2 = it.mark.length; it.mark.slice(0, n2 - Math.ceil(n2 * now)).forEach(addc); }
+    });
+    Object.keys(d.chars).forEach(function (c) { T.chars[c] = (T.chars[c] || 0) - d.chars[c]; if (T.chars[c] <= 0) delete T.chars[c]; });
+    charSum = Object.keys(T.chars).reduce(function (s, c) { return s + T.chars[c]; }, 0);
+    ["words", "images", "px", "lines", "linePx", "boxes", "boxPx"].forEach(function (k) { T[k] = Math.max(0, (T[k] || 0) - d[k]); });
+    S.total = Math.max(0, S.total - g); S.money = Math.max(0, S.money - g);          // taškų neina nuimti žemiau nulio
+    var key = norm(current.title), name = current.name || current.title;
+    delete started()[key];
+    if (S.last && S.last[S.lang] && norm(S.last[S.lang]) === key) delete S.last[S.lang];
+    if (S.back && S.back.to === S.lang && S.back.tt === key) S.back = null;
+    dirty = false; statsChanged = true;
+    showPick("↺ Straipsnis atstatytas", "„" + name + "“ grįžo į bendrą krūvą. Nuimta: " + fmt(g) + " gyvybių, " + fmt(nChars) + " simbolių, " + fmt(d.words) + " žodžių.");
+    save(); render(); showStats();
+  }
+  /* mygtukas „Atstatyti“: dabar trinamas straipsnis atstatomas iš karto, kitas – pirma atidaromas */
+  function resetStarted(lang, title) {
+    if (loading) return;
+    var key = norm(title, lang);
+    if (lang === S.lang && current && !current.done && norm(current.title) === key) { undoProgress(); return; }
+    resetWant = key; save();
+    if (lang !== S.lang) switchLang(lang);
+    load(title);
+  }
   /* taikinio gyvybės pagal ankstesnį skaičiavimą, kuriuo išsaugotas įrašas p (p.img – tuometinis nuotraukų pikselių daliklis) */
   function oldHp(it, p) {
     if (p.u === 2) return it.box ? Math.max(1, it.area) : it.max;
@@ -538,6 +587,18 @@
     if (y + h > window.innerHeight - 4) y = Math.max(4, r.top - h - 6);
     sTip.style.left = x + "px"; sTip.style.top = y + "px";
   }
+  /* „Ar tikrai norite ištrinti?“: mygtukas virsta žalia (Taip) ir raudona (Ne) dalimis; po kelių sekundžių grįžta atgal */
+  function askReset(b, x) {
+    if (b.classList.contains("ask") || loading) return;
+    if (sTip) sTip.hidden = true;
+    var box = document.createElement("div"), q = document.createElement("span"), yes = document.createElement("span"), no = document.createElement("span");
+    box.className = "askbox"; q.className = "q"; q.textContent = "Ar tikrai norite ištrinti?"; yes.className = "yes"; yes.textContent = "✔ Taip"; no.className = "no"; no.textContent = "✖ Ne";
+    var timer = 0, close = function () { clearTimeout(timer); b.classList.remove("ask"); if (box.parentNode) box.parentNode.removeChild(box); };
+    yes.onclick = function (ev) { ev.stopPropagation(); if (Date.now() - b._ask < 500) return; close(); resetStarted(x.lang, x.p.t); };
+    no.onclick = function (ev) { ev.stopPropagation(); if (Date.now() - b._ask < 500) return; close(); };
+    box.appendChild(q); box.appendChild(yes); box.appendChild(no);
+    b._ask = Date.now(); b.classList.add("ask"); b.appendChild(box); timer = setTimeout(close, 8000);
+  }
   function fillStarted(b, pct) {
     b._cur = pct;
     var w = pct > 0 ? Math.min(100, Math.max(pct, 1.5)) : 0;
@@ -559,6 +620,7 @@
       list.forEach(function (x, i) { if (startedBtn[i] && startedBtn[i]._pct !== x.p.pct.toFixed(1)) { startedBtn[i]._pct = x.p.pct.toFixed(1); fillStarted(startedBtn[i], x.p.pct); } });
       return;
     }
+    if (document.querySelector("#started .ask")) return;          // kol klausiama „Ar tikrai?“, sąrašas nepersidėlioja (atnaujinamas vėliau)
     startedSig = sig; startedBtn = []; if (sTip) sTip.hidden = true; $("startedN").textContent = list.length; $("startBtn").hidden = !list.length; $("startBtn").querySelector("b").textContent = list.length; $("startedBox").hidden = !list.length; $("started").textContent = "";
     buildLangs();          // pasikeitė pradėtų skaičius – atnaujinamas ir kalbų sąrašas
     list.forEach(function (x) {
@@ -568,10 +630,19 @@
       b._base = (x.live ? "Dabar trinama: " : "Tęsti: ") + (x.p.n || x.p.t) + " (" + siteTitle(x.lang) + ")";
       if (x.live) b.className = "now";
       b.appendChild(n); b.appendChild(lg);
+      var rs = document.createElement("span"); rs.className = "sreset"; rs.textContent = "🗑"; rs.title = "Atstatyti straipsnį: nuimti ištrintą progresą, taškus ir bonusus";
+      rs.onclick = function (ev) { ev.stopPropagation(); askReset(b, x); };
+      b.appendChild(rs);
+      var lp = 0, sx = 0, sy = 0;          // telefone – ilgas palaikymas
+      b.addEventListener("pointerdown", function (ev) { if (ev.pointerType === "mouse") return; sx = ev.clientX; sy = ev.clientY; clearTimeout(lp); lp = setTimeout(function () { lp = 0; askReset(b, x); }, 650); });
+      b.addEventListener("pointermove", function (ev) { if (lp && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) { clearTimeout(lp); lp = 0; } });
+      ["pointerup", "pointercancel", "pointerleave"].forEach(function (n2) { b.addEventListener(n2, function () { clearTimeout(lp); lp = 0; }); });
+      b.addEventListener("contextmenu", function (ev) { if (Date.now() - (b._ask || 0) < 2000) ev.preventDefault(); });
       b.onmouseenter = function () { b._hover = true; showTip(b); };
       b.onmouseleave = function () { b._hover = false; if (sTip) sTip.hidden = true; };
       b._pct = x.p.pct.toFixed(1); fillStarted(b, x.p.pct); startedBtn.push(b);
       b.onclick = function () {
+        if (b.classList.contains("ask")) return;
         openDrawer(false);
         if (x.live) return;          // šis straipsnis ir yra atidarytas
         /* įsimenama, kur buvo trinama, kad sunaikinus šį straipsnį būtų grąžinta atgal */
@@ -2307,12 +2378,13 @@
         if (window.matchMedia("(max-width: 900px)").matches) wrapWide();
         if (S.back && !(S.back.to === S.lang && S.back.tt === norm(t))) S.back = null;      // nuėjus prie kito straipsnio grįžimas pamirštamas
         collect(); restore(t);
+        if (resetWant && resetWant === norm(t)) { resetWant = null; loading = false; undoProgress(); return; }
         window.scrollTo(0, y || 0);
         loading = false; save(); render();
       });
     }).catch(function (e) {
       if (my !== seq) return;
-      loading = false;
+      loading = false; resetWant = null;
       if (e.missing && random) return siteRandom();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
       if (e.missing) {
         body.innerHTML = '<div class="msg">Tokio straipsnio nėra.<br><small></small><br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
@@ -2811,12 +2883,12 @@
     snapshot(); switchLang(v); showPick();           // užduotis pati nepradedama – pradedama mygtuku arba pasirinkus straipsnį
   }
   /* pasirinkus kalbą iš sąrašo straipsnis neatidaromas: rodomas pasiūlymas pradėti */
-  function showPick() {
+  function showPick(head, text) {
     current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "";
     body.innerHTML = '<div class="msg"><b></b><br><span></span> Užduotis nepradėta.<div class="endbtns"><button type="button" class="primary"></button></div></div>';
-    body.querySelector("span").textContent = randomOn() ? "Random režimas įjungtas." : "Pasirinkta svetainė.";
-    body.querySelector("b").textContent = randomOn() ? "🎲 Random" : siteTitle(S.lang);
+    body.querySelector("span").textContent = text ? text.replace(/ Užduotis nepradėta\.$/, "") : randomOn() ? "Random režimas įjungtas." : "Pasirinkta svetainė.";
+    body.querySelector("b").textContent = head || (randomOn() ? "🎲 Random" : siteTitle(S.lang));
     var go = body.querySelector("button"); go.textContent = "🎲 Pradėti atsitiktinį straipsnį"; go.onclick = function () { randomArticle(); };
     window.scrollTo(0, 0); render(); showStarted();
   }
