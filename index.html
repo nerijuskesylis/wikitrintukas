@@ -345,7 +345,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v65 · atnaujinta 2026-12-02 09:52</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v66 · atnaujinta 2026-12-02 09:55</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3255,11 +3255,11 @@
   function boosting() { return holding && boostOn() && (S.boost || 0) > 0 && !!current && !current.done; }
   function showBoost() { $("boost").hidden = !boosting(); }       // ×2 rodoma tik kol tikrai taikomas
   function setHold(on) { if (holding === on) return; holding = on; showBoost(); }
-  /* sukauptas ×2 laikas: sekundės su vienu skaičiumi po kablelio → „1 val. 23 min. 05,2 s“ */
+  /* sukauptas ×2 laikas: sekundės su vienu skaičiumi po kablelio → „1 val. 23 min. 5,2 s“ */
   function fmtDur(sec) {
-    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), r = Math.floor((sec - h * 3600 - m * 60) * 10) / 10;
-    var t = (r < 10 && (h || m) ? "0" : "") + r.toFixed(1).replace(".", ",") + " s";
-    return h ? h + " val. " + (m < 10 ? "0" : "") + m + " min. " + t : m ? m + " min. " + t : t;
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), r = Math.floor((sec - h * 3600 - m * 60) * 10 + 1e-6) / 10;       // 1e-6: be jos 69,3 – 60 dėl dvejetainių trupmenų išeitų 9,2
+    var t = r.toFixed(1).replace(".", ",") + " s";          // be nulio priekyje: „1 min. 9,3 s“
+    return h ? h + " val. " + m + " min. " + t : m ? m + " min. " + t : t;
   }
   document.addEventListener("pointerdown", function (ev) {
     if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, #side, button, input, select, textarea, label")) return;      // bet kur lange, išskyrus viršų, skydelį ir valdiklius
