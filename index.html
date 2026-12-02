@@ -364,7 +364,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v85 · atnaujinta 2026-12-02 17:05</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v86 · atnaujinta 2026-12-02 17:20</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1980,16 +1980,23 @@
       if (near && near.classList.contains("folded")) el.classList.add("folded");
     });
   }
-  /* jei puslapis nuslinktas žemiau trintuko (jis už ekrano viršaus), tekstas nesutraukiamas: kitaip skaitomas tekstas kiltų aukštyn.
-     Sutraukiama, kai trintukas vėl matomas ekrane; jei tada jis iškiltų už ekrano viršaus, puslapis pastumiamas, kad liktų matomas. */
+  /* sutraukiama visada. Jei puslapis nuslinktas žemiau trintuko (jis už ekrano viršaus), virš ekrano esanti dalis susitraukia,
+     o puslapis tiek pat pastumiamas, todėl ekrane matomas tekstas lieka vietoje (nekyla aukštyn). */
   function targetRect(it) { return it && it.hp > 0 && root.contains(it.el) ? (it.size || it.box ? it.el.getBoundingClientRect() : it.el.getClientRects()[0]) || null : null; }
   function foldSoon() {
     var w = workerItem(), head = document.querySelector("header").getBoundingClientRect().bottom, r = targetRect(w);
-    if (r && r.bottom < head) return;                 // trintukas virš matomos dalies – laukiama (foldDirty lieka)
-    var before = r ? r.top : null;
+    if (!r || r.bottom >= head) { refold(); return; }
+    /* atrama – ekrane matomas elementas ir jo protėviai: po sutraukimo imamas giliausias dar matomas */
+    var x = root.getBoundingClientRect().left + Math.min(150, root.clientWidth / 2), y = head + Math.max(40, (visibleBottom() - head) / 3);
+    var chain = [];
+    for (var el = document.elementFromPoint(x, y); el && el !== root && root.contains(el); el = el.parentElement) chain.push({ el: el, top: el.getBoundingClientRect().top });
     refold();
-    var after = before === null ? null : targetRect(w);
-    if (after && after.bottom < head + 20) window.scrollBy(0, after.top - before);
+    for (var i = 0; i < chain.length; i++) {
+      if (!chain[i].el.getClientRects().length) continue;
+      var d = chain[i].el.getBoundingClientRect().top - chain[i].top;
+      if (Math.abs(d) >= 1) window.scrollBy(0, d);
+      break;
+    }
   }
   function refold() {
     foldDirty = false; foldTime = Date.now();
