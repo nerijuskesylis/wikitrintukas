@@ -158,6 +158,8 @@
   #bank b { display:block; font-size:16px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   #bank.on { background:#fff4dd; border-color:#f59e0b; }
   #bank.on b { color:#b45309; }
+  #bank.off { background:var(--soft); }
+  #bank.off b { color:var(--mute); }
   #findSet .search { max-width:none; }
   #findSet input[type=search] { flex:1; min-width:0; }
   #now small { display:block; font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -335,10 +337,10 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v60 · atnaujinta 2026-12-02 09:30</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v61 · atnaujinta 2026-12-02 09:35</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
-    <small>⚡ Greičio ×2 laikas</small><b id="bankTime">0 s</b>
+    <small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b>
   </div>
   <div id="projBox">
     <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button>
@@ -384,6 +386,11 @@
         <legend>Ištrintos vietos</legend>
         <label><input type="checkbox" id="collapse"> ⬆ Sutraukti puslapį į viršų</label>
         <div class="sub">Visiškai ištrintos pastraipos, sąrašų punktai, eilutės ir nuotraukos nebeužima vietos (pavieniai žodžiai palieka tarpus). Dar neištrinti rėmeliai nemažėja: tekstas juose pakyla į viršų.</div>
+      </fieldset>
+      <fieldset id="boostSet">
+        <legend>Greičio ×2 laikas</legend>
+        <label><input type="checkbox" id="boostOn"> ⚡ Naudoti ×2 laiką laikant nuspaudus</label>
+        <div class="sub">Išjungus, netyčia laikant nuspaudus sukauptas laikas neeikvojamas. Už sunaikintus straipsnius jis kaupiasi ir toliau.</div>
       </fieldset>
       <div id="fileBox">
         <h5>Progreso failas</h5>
@@ -3156,9 +3163,11 @@
     $("orig").disabled = !current;
     $("money").textContent = fmt(S.money);
     $("total").textContent = fmt(S.total);
-    var bt = fmtDur(S.boost || 0), on = holding && (S.boost || 0) > 0 && !!current && !current.done;
+    var bt = fmtDur(S.boost || 0), bl = "⚡ Greičio ×2 laikas" + (boostOn() ? "" : " · išjungta");
     if ($("bankTime").textContent !== bt) $("bankTime").textContent = bt;
-    $("bank").classList.toggle("on", on);
+    if ($("bankLabel").textContent !== bl) $("bankLabel").textContent = bl;
+    $("bank").classList.toggle("on", boosting());
+    $("bank").classList.toggle("off", !boostOn());
     [].forEach.call($("shop").children, function (row) {
       var u = SHOP.filter(function (x) { return x.id === row.dataset.id; })[0], l = lv(u.id), maxed = u.max && l >= u.max, b = row.querySelector("button");
       row.querySelector("b").textContent = u.name + (u.max ? "" : " (" + l + ")");
@@ -3190,13 +3199,15 @@
   /* paspaudimų nebėra: laikant nuspaudus pelę ar pirštą bet kur lange (ne viršuje ir ne skydelyje) trintukai trina dvigubai greičiau, kol yra sukaupto ×2 laiko (S.boost, sekundėmis).
      Telefone pradėjus slinkti puslapį naršyklė laikymą nutraukia (pointercancel). Nuorodos straipsnyje neatsidaro. */
   var holding = false;
-  function showBoost() { $("boost").hidden = !(holding && (S.boost || 0) > 0 && current && !current.done); }       // ×2 rodoma tik kol tikrai taikomas
+  function boostOn() { return S.boostOn !== false; }          // varnelė nustatymuose; pagal nutylėjimą įjungta
+  function boosting() { return holding && boostOn() && (S.boost || 0) > 0 && !!current && !current.done; }
+  function showBoost() { $("boost").hidden = !boosting(); }       // ×2 rodoma tik kol tikrai taikomas
   function setHold(on) { if (holding === on) return; holding = on; showBoost(); }
-  /* sukauptas ×2 laikas: sekundės → „1 val. 23 min. 05 s“; gain – gautas laikas (mažesnis nei 10 s rodomas su dešimtosiomis) */
-  function fmtDur(sec, gain) {
-    if (gain && sec < 10) return sec.toFixed(1).replace(".", ",") + " s";
-    var s = Math.floor(sec), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60, p = function (x) { return (x < 10 ? "0" : "") + x; };
-    return h ? h + " val. " + p(m) + " min. " + p(r) + " s" : m ? m + " min. " + p(r) + " s" : r + " s";
+  /* sukauptas ×2 laikas: sekundės su vienu skaičiumi po kablelio → „1 val. 23 min. 05,2 s“ */
+  function fmtDur(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), r = Math.floor((sec - h * 3600 - m * 60) * 10) / 10;
+    var t = (r < 10 && (h || m) ? "0" : "") + r.toFixed(1).replace(".", ",") + " s";
+    return h ? h + " val. " + (m < 10 ? "0" : "") + m + " min. " + t : m ? m + " min. " + t : t;
   }
   document.addEventListener("pointerdown", function (ev) {
     if (ev.button > 0 || !ev.target.closest || ev.target.closest("header, #side, button, input, select, textarea, label")) return;      // bet kur lange, išskyrus viršų, skydelį ir valdiklius
@@ -3267,7 +3278,7 @@
     retryImages(now);
     if (current && !current.done) {
       /* laikant nuspaudus ×2, bet tik tiek, kiek sukaupta bonuso laiko (jis mažėja po sekundę per sekundę) */
-      var fast = holding && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
+      var fast = holding && boostOn() && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
       if (fast > 0) S.boost -= fast;
       acc += perSec() * (dt + fast);
       acc = eraseNext(acc).rest;
@@ -3325,6 +3336,8 @@
     r.onchange = function () { S.order = r.value; randomItem = null; save(); showBar(); };
   });
   $("verSet").textContent = "Wiki trintukas " + $("ver").textContent;       // siaurame ekrane viršuje pavadinimas nerodomas, todėl versija matoma ir nustatymuose
+  $("boostOn").checked = boostOn();
+  $("boostOn").onchange = function () { S.boostOn = this.checked; save(); showBoost(); render(); };
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
   var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
