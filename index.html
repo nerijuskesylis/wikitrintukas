@@ -106,6 +106,13 @@
   #langList .lrow.full .lbar { background:rgba(255,255,255,.35); }
   #langList .lrow.full .lbar i { background:#fff; }
   #langList .lrow.ladd { color:var(--link); font-weight:600; }
+  /* „+“: įrašo atsitiktinį straipsnį į pradėtus */
+  .lplus { flex:none; min-width:24px; height:24px; padding:0 4px; box-sizing:border-box; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--link); font-size:15px; font-weight:700; line-height:22px; text-align:center; cursor:pointer; }
+  .lplus:hover { background:var(--link); color:#fff; }
+  .lnote { display:block; font-size:11px; color:#14663a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lnote:empty { display:none; }
+  #langList .lrow.full .lnote { color:#fff; }
+  @media (max-width: 900px) { .lplus { min-width:32px; height:32px; border-radius:16px; line-height:30px; font-size:18px; } }
   /* šaltinio pasirinkimas: Vikipedija, Vikišaltiniai, Fandom… */
   #projBox { position:relative; min-width:120px; flex:0 0 auto; }
   #langBox { min-width:140px; }
@@ -319,7 +326,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v57 · atnaujinta 2026-12-02 09:03</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v58 · atnaujinta 2026-12-02 09:10</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -512,9 +519,10 @@
   function norm(t, l) { t = String(t).replace(/_/g, " ").replace(/\s+/g, " ").trim(); return caseSensitive(l || S.lang) ? t : capital(t); }
   /* ankstesnės versijos ir tokiose svetainėse raktus rašė didžiąja raide; kol jie nepataisyti (fixCase), galioja ir toks raktas */
   if (!S.caseFixed) S.caseFixed = {};
-  function isGone(t) {
-    var g = S.gone[S.lang] || {}, k = norm(t), has = Object.prototype.hasOwnProperty;
-    return has.call(g, k) || (caseSensitive(S.lang) && !S.caseFixed[S.lang] && has.call(g, capital(k)));
+  function isGone(t, l) {
+    l = l || S.lang;
+    var g = S.gone[l] || {}, k = norm(t, l), has = Object.prototype.hasOwnProperty;
+    return has.call(g, k) || (caseSensitive(l) && !S.caseFixed[l] && has.call(g, capital(k)));
   }
   function markGone(t) {
     if (caseSensitive(S.lang) && !S.gone[S.lang]) S.caseFixed[S.lang] = 1;       // senų raktų šioje svetainėje nėra
@@ -1423,8 +1431,8 @@
   }      // tikra teksto kalba (žodžiams ir raidėms skaidyti)
 
   /* ---------- svetainės API (tik skaitymas) ---------- */
-  function api(params) {
-    var u = apiUrl(S.lang);
+  function api(params, key) {
+    var u = apiUrl(key || S.lang);
     for (var k in params) u += "&" + k + "=" + encodeURIComponent(params[k]);
     return fetch(u).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   }
@@ -2152,7 +2160,7 @@
       if (!/^\d+$/.test(id)) return Promise.reject(missing());
       return seGet(key, "/questions/" + id).then(function (items) { if (!items.length) throw missing(); return sePage(key, items[0]); });
     }
-    return api({ action: "parse", redirects: 1, prop: "text", disableeditsection: 1, disabletoc: 1, page: id }).then(function (j) {
+    return api({ action: "parse", redirects: 1, prop: "text", disableeditsection: 1, disabletoc: 1, page: id }, key).then(function (j) {
       if (j.error) throw missing(j.error.info || j.error.code);
       var t = j.parse.title;
       return { title: t, name: t, html: j.parse.text, url: p === "wikihow" ? siteBase(key) + "/" + encodeURIComponent(t.replace(/ /g, "-")) : siteBase(key) + "/wiki/" + encodeURIComponent(t.replace(/ /g, "_")) };
@@ -2172,7 +2180,7 @@
       var from = SE_LAUNCH[key] || 1217540572, now = Math.floor(Date.now() / 1000), t = from + Math.floor(Math.random() * (now - from));
       return seGet(key, "/questions?pagesize=20&order=asc&sort=creation&fromdate=" + t).then(function (items) { return shuffle(items.map(function (q) { return String(q.question_id); })); });
     }
-    return api({ action: "query", list: "random", rnnamespace: 0, rnlimit: 20 }).then(function (j) { return j.query.random.map(function (x) { return x.title; }); });
+    return api({ action: "query", list: "random", rnnamespace: 0, rnlimit: 20 }, key).then(function (j) { return j.query.random.map(function (x) { return x.title; }); });
   }
   /* paieška: [{ id, name }] */
   function searchSite(key, q, n) {
@@ -2593,15 +2601,55 @@
     row.type = "button"; row.className = "lrow" + (l[0] === S.lang ? " cur" : "") + (isFull(l[0]) ? " full" : ""); row.dataset.code = l[0]; row.title = langName(l);
     var name = el("span", "lname"), info = el("span", "linfo"), bar = el("span", "lbar"), fill = el("i");
     name.appendChild(el("span", "", langName(l))); name.appendChild(difficulty(l));
+    var plus = el("span", "lplus", addMark[l[0]] || "+"), note = el("span", "lnote", addNote[l[0]] || "");
+    plus.setAttribute("role", "button"); plus.title = "Pridėti vieną atsitiktinį šios svetainės straipsnį į pradėtus";
+    plus.onclick = function (ev) { ev.stopPropagation(); addStarted(l[0]); };
+    name.appendChild(plus);
     var count = el("span", "", n ? "Liko straipsnių: " + (isExact(l[0]) ? "" : "≈") + Math.max(0, n - g).toLocaleString("lt-LT") : "Straipsnių skaičius nežinomas"), up = (S.growth || {})[l[0]];
     if (n) count.title = "Iš viso straipsnių: " + (isExact(l[0]) ? "" : "≈") + n.toLocaleString("lt-LT");
     if (up) count.appendChild(el("em", up < 0 ? "down" : "", (up > 0 ? "+" : "−") + Math.abs(up).toLocaleString("lt-LT")));       // pokytis per parą
     info.appendChild(count);
     info.appendChild(el("span", "", (g ? g.toLocaleString("lt-LT") + " sunaikinta · " : "") + (g && !n ? "" : donePct(l[0]))));
     if (g && n) { fill.style.width = Math.min(100, g / n * 100) + "%"; fill.style.minWidth = "3px"; }      // net labai maža dalis lieka matoma
-    bar.appendChild(fill); row.appendChild(name); row.appendChild(info); row.appendChild(bar);
+    bar.appendChild(fill); row.appendChild(name); row.appendChild(info); row.appendChild(note); row.appendChild(bar);
     row.onclick = function () { chooseLang(l[0]); };
     return row;
+  }
+  /* „+“ prie svetainės: vienas atsitiktinis jos straipsnis įrašomas į „Pradėti straipsniai“ (be gyvybių nuėmimo), neatidarant jo.
+     Praleidžiami jau sunaikinti ir jau pradėti; DEV ir Stack Exchange pavadinimas gaunamas atsisiuntus straipsnį. */
+  var addMark = {}, addNote = {}, addBusy = {};
+  function setPlus(code, mark, note) {
+    addMark[code] = mark; addNote[code] = note;
+    var row = document.querySelector('#langList .lrow[data-code="' + code + '"]');
+    if (!row) return;
+    row.querySelector(".lplus").textContent = mark || "+"; row.querySelector(".lnote").textContent = note || "";
+  }
+  function addStarted(l) {
+    if (addBusy[l]) return;
+    addBusy[l] = true; setPlus(l, "…", "");
+    var all = S.prog[l] || (S.prog[l] = {}), tries = 0;
+    function finish(mark, note, ms) { addBusy[l] = false; setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
+    function fresh(t) { return !isGone(t, l) && !all[norm(t, l)]; }
+    function attempt() {
+      randomIds(l).then(function (ids) {
+        var list = ids.filter(fresh);
+        if (!list.length) { if (++tries < 3) return attempt(); throw new Error("Nepavyko rasti dar nepradėto straipsnio"); }
+        if (!/^(devto|stackexchange)$/.test(projOf(l))) return { title: list[0], name: list[0] };
+        var i = 0;
+        return (function next() {          // pavadinimo nėra sąraše: imamas straipsnis, kuris tikrai yra
+          if (i >= list.length) throw new Error("Nepavyko rasti straipsnio");
+          return fetchPage(l, list[i++]).then(function (p) { return { title: p.title, name: p.name }; }, function (e) { if (e && e.missing) return next(); throw e; });
+        })();
+      }).then(function (p) {
+        if (!p) return;
+        var key = norm(p.title, l);
+        if (!fresh(p.title)) { if (++tries < 3) return attempt(); throw new Error("Nepavyko rasti dar nepradėto straipsnio"); }
+        all[key] = { v: PROG_V, u: HP_V, t: p.title, n: p.name, r: [], d: [], pct: 0, ts: Date.now() };
+        Object.keys(all).sort(function (a, b) { return all[b].ts - all[a].ts; }).slice(STARTED_MAX).forEach(function (k) { delete all[k]; });
+        save(); finish("✔", "Pridėta: " + p.name, 5000);
+      }).catch(function (e) { finish("!", (e && e.quota ? "Stack Exchange šiandien daugiau užklausų neleidžia" : "Nepavyko: " + (e && e.message || "klaida")), 6000); });
+    }
+    attempt();
   }
   function openLangs(open) {
     $("langPanel").hidden = !open; $("lang").setAttribute("aria-expanded", open);
