@@ -364,7 +364,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v84 · atnaujinta 2026-12-02 16:59</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v85 · atnaujinta 2026-12-02 17:05</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1980,6 +1980,17 @@
       if (near && near.classList.contains("folded")) el.classList.add("folded");
     });
   }
+  /* jei puslapis nuslinktas žemiau trintuko (jis už ekrano viršaus), tekstas nesutraukiamas: kitaip skaitomas tekstas kiltų aukštyn.
+     Sutraukiama, kai trintukas vėl matomas ekrane; jei tada jis iškiltų už ekrano viršaus, puslapis pastumiamas, kad liktų matomas. */
+  function targetRect(it) { return it && it.hp > 0 && root.contains(it.el) ? (it.size || it.box ? it.el.getBoundingClientRect() : it.el.getClientRects()[0]) || null : null; }
+  function foldSoon() {
+    var w = workerItem(), head = document.querySelector("header").getBoundingClientRect().bottom, r = targetRect(w);
+    if (r && r.bottom < head) return;                 // trintukas virš matomos dalies – laukiama (foldDirty lieka)
+    var before = r ? r.top : null;
+    refold();
+    var after = before === null ? null : targetRect(w);
+    if (after && after.bottom < head + 20) window.scrollBy(0, after.top - before);
+  }
   function refold() {
     foldDirty = false; foldTime = Date.now();
     locked = locked.filter(function (it) { if (it.hp > 0) return true; unlock(it); return false; });
@@ -3484,7 +3495,7 @@
         if (y < 90 || y > window.innerHeight - 140) { lastScroll = now; window.scrollBy({ top: y - window.innerHeight * 0.4, behavior: "smooth" }); }
       }
     } else acc = 0;
-    if (S.collapse && foldDirty && current && now - foldTime > 300) refold();
+    if (S.collapse && foldDirty && current && now - foldTime > 300) foldSoon();
     showBoost(); showBar(); render();
   }
   setInterval(step, 100);
