@@ -348,7 +348,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v73 · atnaujinta 2026-12-02 11:42</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v74 · atnaujinta 2026-12-02 12:24</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1719,6 +1719,7 @@
     items.forEach(function (it) { it.el.parentElement && eachBox(it.el, function (box) { box._live = 0; }); });
     items.forEach(function (it) { eachBox(it.el, function (box) { box._live++; }); });
     full = left;
+    seeHp();
     /* tvarka „iš apačios į viršų“: elementai atvirkščiai, bet rėmelis, kaip ir einant iš viršaus, po savo turinio */
     back = []; bpos = 0;
     var upward = function (el) { for (var c = el.lastElementChild; c; c = c.previousElementSibling) upward(c); if (el._item) back.push(el._item); };
@@ -2591,10 +2592,12 @@
       : (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
         " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
     var sort = S.langSort || "name";
-    var sig = JSON.stringify(S.rand || 0) + "|" + find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return (played(l[0]) || "") + "/" + (startedN(l[0]) || "") + (fandom ? l[1] + cnt(l[0]) : ""); }).join(",");
+    var sig = JSON.stringify(S.rand || 0) + "|" + shownLevel(proj) + "|" + find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return (played(l[0]) || "") + "/" + (startedN(l[0]) || "") + (fandom ? l[1] + cnt(l[0]) : ""); }).join(",");
     if (sig === langSig) return;
     langSig = sig;
     $("langRand").textContent = ""; $("langRand").appendChild(randomBox(proj, "Atsitiktinė " + (fandom ? "wiki" : own ? "svetainė" : "kalba") + " ir straipsnis – tik iš " + project(proj).name));
+    var lvl = shownLevel(proj);
+    if (lvl !== "any") list = list.filter(function (l) { return levelOf(l)[2] === lvl; });          // sunkumo mygtukai kartu yra ir sąrašo filtras
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
     var box = $("langList"), top = box.scrollTop; box.textContent = "";
     var byName = function (a, b) { return a[2].localeCompare(b[2], "lt"); };
@@ -2633,15 +2636,40 @@
   function letterHp(l) {
     var code = langCode(l[0]), name = named(projOf(l[0])) ? languageName(code) : l[1];
     var letters = name.split("/")[0].match(/\p{L}/gu) || [];
-    return LETTER_HP[code] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
+    var hp = LETTER_HP[code] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
+    if (named(projOf(l[0]))) {          // pavadinime yra kinų, korėjiečių ar kitų ne lotyniškų raidžių, nors kalba nurodyta kaip anglų
+      var odd = l[1].match(/[^\u0000-\u024f\P{L}]/gu) || [];
+      if (odd.length) hp = Math.max(hp, codes(odd.join("")) / odd.length);
+    }
+    var seen = (S.hpSeen || {})[l[0]];
+    return seen && seen.l >= 300 ? seen.h / seen.l : hp;          // kai kalba jau žaista, galioja tikras straipsnių raidžių sunkumas
+  }
+  /* iš atidaryto straipsnio žodžių įsimenama, kiek gyvybių vidutiniškai turi tikra šios svetainės raidė (Fandom wiki kalba dažnai nurodyta „en“, nors tekstas kitoks) */
+  function seeHp() {
+    var l = 0, h = 0;
+    items.forEach(function (it) { if (it.word) { var ls = it.word.match(/\p{L}/gu); if (ls) { l += ls.length; h += codes(ls.join("")); } } });
+    if (l < 50) return;
+    if (!S.hpSeen) S.hpSeen = {};
+    var s = S.hpSeen[S.lang] || (S.hpSeen[S.lang] = { l: 0, h: 0 });
+    s.l += l; s.h += h;
+    if (s.l > 40000) { s.l /= 2; s.h /= 2; }
+    langSig = "";
   }
   function levelOf(l) { var hp = letterHp(l); return LEVELS.filter(function (x) { return hp < x[0]; })[0]; }
   /* Random mygtukas su sunkumo pasirinkimu; scope – "all" (visi šaltiniai) arba vienas šaltinis */
-  function randomBox(scope, note) {
-    var on = !!S.rand && S.rand.proj === scope, chosen = on ? S.rand.level : S.randLevel || "any";
+  function levelsHave(scope) {
     var scopes = scope === "all" ? PROJECTS.map(function (p) { return p.id; }) : [scope], have = {};
     scopes.forEach(function (p) { langList(p).forEach(function (l) { if (!isFull(l[0])) have[levelOf(l)[2]] = 1; }); });
-    if (!on && chosen !== "any" && !have[chosen]) chosen = "any";       // kitur pasirinkto sunkumo čia nėra
+    return have;
+  }
+  /* pasirinktas sunkumas šiam šaltiniui (kitur nėra tokio sunkumo – „any“) */
+  function shownLevel(scope) {
+    var on = !!S.rand && S.rand.proj === scope, chosen = on ? S.rand.level : S.randLevel || "any";
+    if (!on && chosen !== "any" && !levelsHave(scope)[chosen]) chosen = "any";
+    return chosen;
+  }
+  function randomBox(scope, note) {
+    var on = !!S.rand && S.rand.proj === scope, chosen = shownLevel(scope), have = levelsHave(scope);
     var box = document.createElement("div"), main = document.createElement("button"), levels = document.createElement("div"), small = document.createElement("small");
     box.className = "rbox" + (on ? " cur" : "");
     main.type = "button"; main.className = "rbtn"; main.textContent = "🎲 Random" + (on ? " ✔" : "");
