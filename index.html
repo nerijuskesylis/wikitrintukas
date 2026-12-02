@@ -348,7 +348,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v72 · atnaujinta 2026-12-02 11:38</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v73 · atnaujinta 2026-12-02 11:42</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -440,7 +440,7 @@
       <div class="sub" id="ghTime" hidden></div>
     </div>
     <div class="box" id="shopBox"><h5>Patobulinimai</h5><div id="shop"></div></div>
-    <div class="box" id="startedBox" hidden><h5>Pradėti straipsniai</h5><div id="started"></div></div>
+    <div class="box" id="startedBox" hidden><h5>Pradėti straipsniai (<span id="startedN">0</span>)</h5><div id="started"></div></div>
     <div class="box">
       <button id="statsToggle" type="button" aria-controls="stats"></button>
       <div id="stats" hidden>
@@ -553,7 +553,7 @@
       list.forEach(function (x, i) { if (startedBtn[i] && startedBtn[i]._pct !== x.p.pct.toFixed(1)) { startedBtn[i]._pct = x.p.pct.toFixed(1); fillStarted(startedBtn[i], x.p.pct); } });
       return;
     }
-    startedSig = sig; startedBtn = []; if (sTip) sTip.hidden = true; $("startedBox").hidden = !list.length; $("started").textContent = "";
+    startedSig = sig; startedBtn = []; if (sTip) sTip.hidden = true; $("startedN").textContent = list.length; $("startedBox").hidden = !list.length; $("started").textContent = "";
     buildLangs();          // pasikeitė pradėtų skaičius – atnaujinamas ir kalbų sąrašas
     list.forEach(function (x) {
       var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em");
