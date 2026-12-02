@@ -226,6 +226,7 @@
   #started button span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #started button em { font-style:normal; font-size:11px; color:var(--mute); white-space:nowrap; align-self:center; }
   #started button b { color:var(--mute); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #started button.now { background:#eaf3ff; border-color:var(--link); font-weight:600; }      /* dabar trinamas straipsnis */
   label.chk { display:flex; gap:6px; align-items:center; font-size:13px; margin-top:8px; }
   .totline { margin-top:8px; padding-top:8px; border-top:1px solid #eaecf0; }
   #fileStatus.warn { color:#a4511f; font-weight:600; }
@@ -326,7 +327,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v58 · atnaujinta 2026-12-02 09:10</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v59 · atnaujinta 2026-12-02 09:14</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <form class="search" id="searchForm">
     <input type="search" id="q" list="hits" placeholder="Ieškoti straipsnio…" autocomplete="off">
@@ -484,23 +485,33 @@
     if (it.len !== undefined) return Math.max(1, Math.ceil(it.len / 20));
     return 3;
   }
-  var startedSig = "";
-  function showStarted() {                  // visų šaltinių ir kalbų nebaigti straipsniai, naujausi viršuje
-    var now = current && !current.done ? norm(current.title) : "", list = [];
+  var startedSig = "", startedPct = [];
+  /* visų šaltinių ir kalbų nebaigti straipsniai. Pradėtas ir dabar trinamas straipsnis taip pat rodomas (viršuje, su gyva eiga),
+     o kiti – naujausi pirma. Pasikeitus tik procentams atnaujinami tik skaičiai, kad sąrašo mygtukai nepersidėliotų paspaudžiant. */
+  function showStarted() {
+    var cur = current && !current.done && items.length && left < full
+      ? { lang: S.lang, live: true, p: { t: current.title, n: current.name, pct: (1 - left / full) * 100 } } : null, list = [];
     Object.keys(S.prog).forEach(function (l) {
-      Object.keys(S.prog[l]).forEach(function (k) { if (l !== S.lang || k !== now) list.push({ lang: l, p: S.prog[l][k] }); });
+      Object.keys(S.prog[l]).forEach(function (k) { if (!(cur && l === S.lang && k === norm(current.title))) list.push({ lang: l, p: S.prog[l][k] }); });
     });
     list.sort(function (a, b) { return b.p.ts - a.p.ts; });
-    var sig = (S.langs ? S.langs.ts : 0) + "|" + Object.keys(S.fandoms).length + "|" + list.map(function (x) { return x.lang + ":" + x.p.t + ":" + x.p.pct.toFixed(1); }).join("|");
-    if (sig === startedSig) return;
-    startedSig = sig; $("startedBox").hidden = !list.length; $("started").textContent = "";
+    if (cur) list.unshift(cur);
+    var sig = (S.langs ? S.langs.ts : 0) + "|" + Object.keys(S.fandoms).length + "|" + list.map(function (x) { return (x.live ? "*" : "") + x.lang + ":" + x.p.t; }).join("|");
+    if (sig === startedSig) {
+      list.forEach(function (x, i) { var t = x.p.pct.toFixed(1) + " %"; if (startedPct[i] && startedPct[i].textContent !== t) startedPct[i].textContent = t; });
+      return;
+    }
+    startedSig = sig; startedPct = []; $("startedBox").hidden = !list.length; $("started").textContent = "";
     list.forEach(function (x) {
       var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em"), pc = document.createElement("b");
       var name = project(projOf(x.lang)).icon + " " + siteName(x.lang);
-      n.textContent = x.p.n || x.p.t; n.dir = "auto"; lg.textContent = name; pc.textContent = x.p.pct.toFixed(1) + " %"; b.title = "Tęsti: " + (x.p.n || x.p.t) + " (" + siteTitle(x.lang) + ")";
-      b.appendChild(n); b.appendChild(lg); b.appendChild(pc);
+      n.textContent = x.p.n || x.p.t; n.dir = "auto"; lg.textContent = name; pc.textContent = x.p.pct.toFixed(1) + " %";
+      b.title = (x.live ? "Dabar trinama: " : "Tęsti: ") + (x.p.n || x.p.t) + " (" + siteTitle(x.lang) + ")";
+      if (x.live) b.className = "now";
+      b.appendChild(n); b.appendChild(lg); b.appendChild(pc); startedPct.push(pc);
       b.onclick = function () {
         openDrawer(false);
+        if (x.live) return;          // šis straipsnis ir yra atidarytas
         /* įsimenama, kur buvo trinama, kad sunaikinus šį straipsnį būtų grąžinta atgal */
         if (current && !current.done && !(x.lang === S.lang && norm(current.title) === norm(x.p.t)))
           S.back = { l: S.lang, t: current.title, n: current.name, y: Math.round(window.scrollY), to: x.lang, tt: norm(x.p.t, x.lang) };
