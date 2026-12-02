@@ -158,7 +158,9 @@
   #orderSet label, #foldSet label { display:flex; align-items:center; gap:8px; cursor:pointer; }
   #now { min-width:90px; flex:0 1 300px; line-height:1.3; }
   /* sukauptas ×2 laikas (ten, kur buvo paieška) */
-  #bank { flex:none; min-width:150px; padding:3px 10px; border:1px solid var(--line); border-radius:4px; background:#fff; line-height:1.3; }
+  #bank { flex:none; min-width:150px; display:flex; align-items:center; gap:10px; padding:3px 10px; border:1px solid var(--line); border-radius:4px; background:#fff; line-height:1.3; }
+  #bank .bankSw { display:flex; align-items:center; gap:4px; margin-left:auto; font-size:12px; color:var(--text); cursor:pointer; user-select:none; }
+  #bank .bankSw input { margin:0; width:16px; height:16px; cursor:pointer; }
   #bank small { display:block; font-size:11px; color:var(--mute); white-space:nowrap; }
   #bank b { display:block; font-size:16px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   #bank.on { background:#fff4dd; border-color:#f59e0b; }
@@ -286,9 +288,9 @@
     #nowLeft { display:inline; }
     #boost { top:auto; bottom:90px; }
     #setBox { order:2; margin-left:auto; position:static; }
-    #bank { order:2; min-width:0; padding:2px 8px; }
+    #bank { order:3; flex:1 1 100%; min-width:0; padding:3px 10px; }          /* sava eilutė (kaip anksčiau paieška) */
     #bank small { font-size:10px; }
-    #bank b { font-size:14px; }
+    #bank b { font-size:15px; }
     #projBox, #langBox { order:4; flex:1 1 0; min-width:0; position:static; }
     #rnd, #orig { order:5; }
     #rnd .lbl { display:none; }          /* telefone tik 🎲, kad šaltinis, kalba ir mygtukas tilptų vienoje eilutėje */
@@ -343,10 +345,11 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v64 · atnaujinta 2026-12-02 09:48</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v65 · atnaujinta 2026-12-02 09:52</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
-    <small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b>
+    <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
+    <label class="bankSw" title="Naudoti ×2 laiką laikant nuspaudus. Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
   </div>
   <div id="projBox">
     <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button>
@@ -3213,9 +3216,8 @@
     $("orig").disabled = !current;
     $("money").textContent = fmt(S.money);
     $("total").textContent = fmt(S.total);
-    var bt = fmtDur(S.boost || 0), bl = "⚡ Greičio ×2 laikas" + (boostOn() ? "" : " · išjungta");
+    var bt = fmtDur(S.boost || 0);
     if ($("bankTime").textContent !== bt) $("bankTime").textContent = bt;
-    if ($("bankLabel").textContent !== bl) $("bankLabel").textContent = bl;
     $("bank").classList.toggle("on", boosting());
     $("bank").classList.toggle("off", !boostOn());
     [].forEach.call($("shop").children, function (row) {
@@ -3386,8 +3388,11 @@
     r.onchange = function () { S.order = r.value; randomItem = null; save(); showBar(); };
   });
   $("verSet").textContent = "Wiki trintukas " + $("ver").textContent;       // siaurame ekrane viršuje pavadinimas nerodomas, todėl versija matoma ir nustatymuose
-  $("boostOn").checked = boostOn();
-  $("boostOn").onchange = function () { S.boostOn = this.checked; save(); showBoost(); render(); };
+  /* varnelė yra ir viršuje prie ×2 laiko, ir nustatymuose: abi rodo tą pačią reikšmę */
+  function setBoostOn(on) { S.boostOn = on; $("boostOn").checked = $("boostTop").checked = on; save(); showBoost(); render(); }
+  $("boostOn").checked = $("boostTop").checked = boostOn();
+  $("boostOn").onchange = function () { setBoostOn(this.checked); };
+  $("boostTop").onchange = function () { setBoostOn(this.checked); };
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
   var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
