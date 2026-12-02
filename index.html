@@ -342,7 +342,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v62 · atnaujinta 2026-12-02 09:39</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v63 · atnaujinta 2026-12-02 09:43</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Laikant nuspaudus pelę ar pirštą straipsnyje trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b>
@@ -529,6 +529,7 @@
       return;
     }
     startedSig = sig; startedPct = []; $("startedBox").hidden = !list.length; $("started").textContent = "";
+    buildLangs();          // pasikeitė pradėtų skaičius – atnaujinamas ir kalbų sąrašas
     list.forEach(function (x) {
       var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em"), pc = document.createElement("b");
       var name = project(projOf(x.lang)).icon + " " + siteName(x.lang);
@@ -2527,6 +2528,12 @@
   };
   function langName(l) { var local = l[2].charAt(0).toUpperCase() + l[2].slice(1); return local + (l[1].toLowerCase() !== l[2].toLowerCase() ? " – " + l[1] : ""); }
   function played(code) { return Object.keys(S.gone[code] || {}).length; }
+  /* kiek šios svetainės straipsnių pradėta (jie rodomi „Pradėti straipsniai“), įskaitant dabar trinamą, jei jis jau pradėtas */
+  function startedN(code) {
+    var all = S.prog[code] || {}, k = Object.keys(all).length;
+    if (code === S.lang && current && !current.done && items.length && left < full && !all[norm(current.title)]) k++;
+    return k;
+  }
   function isFull(code) { var n = cnt(code); return isExact(code) && !!n && played(code) >= n; }       // sunaikinti visi tos kalbos straipsniai (tik tiksliai suskaičiuotose)
   function buildLangs() {
     var list = langList().slice(), proj = projOf(S.lang), fandom = proj === "fandom", own = named(proj);
@@ -2550,7 +2557,7 @@
       : (S.growthTo ? "Žalias skaičius – straipsnių pokytis per parą: " + when(S.growthFrom) + " → " + when(S.growthTo) : "Paros pokytis dar negautas.") +
         " Tiksliai suskaičiuota kalbų: " + ready + " iš " + langList().length + (bc ? "; fone skaičiuojama: " + (bn ? langName(bn).split(" – ")[0] : bgLang) + " (rasta " + bc.n.toLocaleString("lt-LT") + ")" : "") + ". „≈“ – dar apytiksliai.";
     var sort = S.langSort || "name";
-    var sig = JSON.stringify(S.rand || 0) + "|" + find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return (played(l[0]) || "") + (fandom ? l[1] + cnt(l[0]) : ""); }).join(",");
+    var sig = JSON.stringify(S.rand || 0) + "|" + find + "|" + sort + "|" + list.length + "|" + S.lang + "|" + S.countsTs + "|" + S.growthTo + "|" + cnt(S.lang) + "|" + Object.keys(S.exact || {}).length + "|" + list.map(function (l) { return (played(l[0]) || "") + "/" + (startedN(l[0]) || "") + (fandom ? l[1] + cnt(l[0]) : ""); }).join(",");
     if (sig === langSig) return;
     langSig = sig;
     $("langRand").textContent = ""; $("langRand").appendChild(randomBox(proj, "Atsitiktinė " + (fandom ? "wiki" : own ? "svetainė" : "kalba") + " ir straipsnis – tik iš " + project(proj).name));
@@ -2653,8 +2660,10 @@
     plus.setAttribute("role", "button"); plus.title = "Pridėti nurodytą kiekį atsitiktinių šios svetainės straipsnių į pradėtus";
     plus.onclick = function (ev) { ev.stopPropagation(); addStarted(l[0]); };
     name.appendChild(many); name.appendChild(plus);
-    var count = el("span", "", n ? "Liko straipsnių: " + (isExact(l[0]) ? "" : "≈") + Math.max(0, n - g).toLocaleString("lt-LT") : "Straipsnių skaičius nežinomas"), up = (S.growth || {})[l[0]];
-    if (n) count.title = "Iš viso straipsnių: " + (isExact(l[0]) ? "" : "≈") + n.toLocaleString("lt-LT");
+    var p = startedN(l[0]), ap = isExact(l[0]) ? "" : "≈";
+    /* liko = iš viso − sunaikinta − pradėta; pradėtų skaičius – skliausteliuose (rodomas, kai yra pradėtų) */
+    var count = el("span", "", n ? "Liko straipsnių: " + ap + Math.max(0, n - g - p).toLocaleString("lt-LT") + (p ? " (" + p.toLocaleString("lt-LT") + ")" : "") : "Straipsnių skaičius nežinomas"), up = (S.growth || {})[l[0]];
+    if (n) count.title = "Iš viso straipsnių: " + ap + n.toLocaleString("lt-LT") + " · sunaikinta: " + g.toLocaleString("lt-LT") + " · pradėta (skliausteliuose): " + p.toLocaleString("lt-LT");
     if (up) count.appendChild(el("em", up < 0 ? "down" : "", (up > 0 ? "+" : "−") + Math.abs(up).toLocaleString("lt-LT")));       // pokytis per parą
     info.appendChild(count);
     info.appendChild(el("span", "", (g ? g.toLocaleString("lt-LT") + " sunaikinta · " : "") + (g && !n ? "" : donePct(l[0]))));
