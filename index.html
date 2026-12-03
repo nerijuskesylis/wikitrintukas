@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v99 · atnaujinta 2026-12-03 23:05</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v100 · atnaujinta 2026-12-03 23:20</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3840,6 +3840,18 @@
   document.addEventListener("visibilitychange", step);
   setInterval(save, 3000);
   window.addEventListener("pagehide", save);
+  /* kol trinama, ekranas negęsta ir telefonas neužmiega (Wake Lock); baigus straipsnį ar išėjus iš puslapio – vėl gali užmigti */
+  var wake = null, wakeAsking = false;
+  function keepAwake() {
+    if (!("wakeLock" in navigator)) return;
+    var want = !document.hidden && current && !current.done && perSec() > 0;
+    if (want && (!wake || wake.released) && !wakeAsking) {
+      wakeAsking = true;
+      navigator.wakeLock.request("screen").then(function (l) { wake = l; }, function () {}).then(function () { wakeAsking = false; });
+    } else if (!want && wake && !wake.released) { wake.release().catch(function () {}); wake = null; }
+  }
+  setInterval(keepAwake, 2000);
+  document.addEventListener("visibilitychange", keepAwake);
 
   /* telefone skydelis yra juosta apačioje, kurią galima išskleisti */
   function openDrawer(open) {
