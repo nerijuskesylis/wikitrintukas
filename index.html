@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v93 · atnaujinta 2026-12-03 09:01</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v94 · atnaujinta 2026-12-03 17:48</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1658,6 +1658,13 @@
     doc.querySelectorAll("script,style,link,meta,iframe,object,embed,form,input,audio,video,noscript," +
       ".mw-editsection,.navbox,.vertical-navbox,.metadata,.noprint,.mw-empty-elt,.sortkey,.mw-references-wrap + .navbox,[style*='display:none'],[style*='display: none']," +
       ".fandom-ad-wrapper,.fandom-ad-placeholder,fandom-ad,.info-icon").forEach(function (n) { n.remove(); });      // Fandom reklamos vietos ir „ⓘ“ prie nuotraukų
+    /* Wikipedia žemėlapiai (maps.wikimedia.org) duodami tik Wikimedia svetainėms – čia jie neįsikeltų (403) ir liktų neištrinamas tuščias rėmas.
+       Pašalinamas žemėlapis, o jei po to langelis ar eilutė tušti – ir jie */
+    doc.querySelectorAll(".mw-kartographer-map, img[src*='maps.wikimedia.org']").forEach(function (n) {
+      var box = n.closest(".mw-kartographer-map") || n, up = box.parentElement;
+      box.remove();
+      while (up && up !== doc.body && !up.textContent.trim() && !up.querySelector("img")) { var p2 = up.parentElement; up.remove(); up = p2; if (up && /^(TABLE|TBODY)$/.test(up.tagName)) break; }
+    });
     /* piktogramos iš svetainės piktogramų rinkinio (<svg><use href="#…">) čia nerodomos – liktų tuščias 300 × 150 plotas */
     doc.querySelectorAll("svg").forEach(function (n) { if (!n.querySelector("path,circle,rect,polygon,polyline,line,ellipse,text,image,g")) n.remove(); });
     doc.querySelectorAll("*").forEach(function (el) {
