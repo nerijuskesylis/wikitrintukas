@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v91 · atnaujinta 2026-12-03 07:35</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v92 · atnaujinta 2026-12-03 07:43</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -768,7 +768,7 @@
     { id: "devto",       icon: "💻", name: "DEV",            desc: "Programuotojų straipsniai ir tinklaraščiai (dev.to)", own: true },
     { id: "arxiv",       icon: "🔬", name: "arXiv",          desc: "Mokslo straipsniai (arxiv.org, tik turintys HTML versiją)", own: true },
     { id: "standardebooks", icon: "📕", name: "Standard Ebooks", desc: "Klasikinės knygos angliškai, po skyrių (standardebooks.org)", own: true },
-    { id: "europepmc",   icon: "🧬", name: "Europe PMC",     desc: "Medicinos ir biologijos straipsniai (atvira prieiga, be nuotraukų)", own: true },
+    { id: "europepmc",   icon: "🧬", name: "Europe PMC",     desc: "Medicinos ir biologijos straipsniai (atvira prieiga)", own: true },
     { id: "stackexchange", icon: "❓", name: "Stack Exchange", desc: "Klausimai ir atsakymai įvairiausiomis temomis", own: true }
   ];
   var WM = PROJECTS.filter(function (p) { return !p.own; }).map(function (p) { return p.id; });       // Wikimedia projektai
@@ -2441,7 +2441,7 @@
       return r.slugs[Math.floor(Math.random() * r.slugs.length)];
     });
   }
-  /* Europe PMC: atvirosios prieigos straipsnių pilnas tekstas JATS XML formatu paverčiamas paprastu HTML (be nuotraukų ir literatūros sąrašo) */
+  /* Europe PMC: atvirosios prieigos straipsnių pilnas tekstas JATS XML formatu paverčiamas paprastu HTML (be literatūros sąrašo) */
   var EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest";
   function jatsPage(pmc, txt) {
     var xml = new DOMParser().parseFromString(txt, "application/xml");
@@ -2449,7 +2449,7 @@
     var out = document.implementation.createHTMLDocument(""), root = out.createElement("div");
     var el = function (tag, cls) { var e = out.createElement(tag); if (cls) e.className = cls; return e; };
     var clean1 = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); };
-    var SKIP = /^(ref-list|ack|fn-group|permissions|supplementary-material|media|sec-meta|object-id|kwd-group|table-wrap-foot|graphic|inline-graphic|alt-text|long-desc|license|app-group)$/;
+    var SKIP = /^(ref-list|ack|fn-group|permissions|supplementary-material|media|sec-meta|object-id|kwd-group|table-wrap-foot|inline-graphic|alt-text|long-desc|license|app-group)$/;
     var INLINE = { italic: "i", bold: "b", sup: "sup", sub: "sub", monospace: "code", underline: "u" }, TABLE = /^(table|thead|tbody|tfoot|tr|th|td|colgroup|col)$/;
     function conv(n, into, d) {
       [].forEach.call(n.childNodes, function (c) {
@@ -2468,6 +2468,14 @@
             if (/^(sec|abstract|boxed-text|app)$/.test(c.parentNode.localName)) { e = el("h" + Math.max(2, Math.min(5, d))); } else e = el("b");
             conv(c, e, d); into.appendChild(e); if (e.tagName === "B") into.appendChild(out.createTextNode(" ")); break;
           case "p": e = el("p"); conv(c, e, d); into.appendChild(e); break;
+          case "graphic": {          // paveikslėlis: tik pirmas iš grupės, adresas per Europe PMC failų saugyklą (tokį adresą atidaro ir naršyklė)
+            var par = c.parentNode, href = c.getAttribute("xlink:href") || "", ext = (/\.(jpe?g|png|gif)$/i.exec(href) || [])[1];
+            if (par._g || !href || (!ext && /\.[a-z0-9]{2,5}$/i.test(href))) break;
+            if (!ext) { href += ".jpg"; ext = "jpg"; }
+            par._g = 1; e = el("img"); e.setAttribute("alt", "");
+            e.setAttribute("src", "https://europepmc.org/api/fulltextRepo?pmcId=" + pmc + "&type=FILE&fileName=" + encodeURIComponent(href) + "&mimeType=image/" + (/^jpe?g$/i.test(ext) ? "jpeg" : ext.toLowerCase()) + "&version=1");
+            into.appendChild(e); break;
+          }
           case "label": e = el("b"); conv(c, e, d); into.appendChild(e); into.appendChild(out.createTextNode(" ")); break;
           case "fig": case "def-list": e = el("figure"); conv(c, e, d); into.appendChild(e); break;
           case "list": e = el(/bullet|simple/.test(c.getAttribute("list-type") || "") ? "ul" : "ol"); conv(c, e, d); into.appendChild(e); break;
@@ -2886,7 +2894,7 @@
   var langSig = "";
   var EXT_NOTE = {
     wikihow: "wikiHow – tik anglų kalba: kitų kalbų wikiHow neleidžia gauti atsitiktinių straipsnių. Straipsnių skaičius apytikslis (pagal svetainės žemėlapį).",
-    europepmc: "Europe PMC – medicinos ir biologijos straipsniai, kurių pilnas tekstas laisvai prieinamas (PubMed Central). Rodomas tekstas, lentelės ir paveikslų parašai; pačios nuotraukos nerodomos, nes jų serveris neleidžia jų imti automatiškai. Straipsnių skaičius apytikslis.",
+    europepmc: "Europe PMC – medicinos ir biologijos straipsniai, kurių pilnas tekstas laisvai prieinamas (PubMed Central). Rodomas tekstas, lentelės ir paveikslai. Straipsnių skaičius apytikslis.",
     standardebooks: "Standard Ebooks – tvarkingai paruoštos klasikinės knygos angliškai (apie 1 600). Kiekvienas knygos skyrius – atskiras straipsnis. Skyrių skaičius apytikslis.",
     arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Formulės rodomos LaTeX tekstu. Straipsnių skaičius apytikslis.",
     devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Straipsnių skaičius apytikslis.",
