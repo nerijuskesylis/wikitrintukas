@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v90 · atnaujinta 2026-12-03 07:29</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v91 · atnaujinta 2026-12-03 07:35</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -768,13 +768,14 @@
     { id: "devto",       icon: "💻", name: "DEV",            desc: "Programuotojų straipsniai ir tinklaraščiai (dev.to)", own: true },
     { id: "arxiv",       icon: "🔬", name: "arXiv",          desc: "Mokslo straipsniai (arxiv.org, tik turintys HTML versiją)", own: true },
     { id: "standardebooks", icon: "📕", name: "Standard Ebooks", desc: "Klasikinės knygos angliškai, po skyrių (standardebooks.org)", own: true },
+    { id: "europepmc",   icon: "🧬", name: "Europe PMC",     desc: "Medicinos ir biologijos straipsniai (atvira prieiga, be nuotraukų)", own: true },
     { id: "stackexchange", icon: "❓", name: "Stack Exchange", desc: "Klausimai ir atsakymai įvairiausiomis temomis", own: true }
   ];
   var WM = PROJECTS.filter(function (p) { return !p.own; }).map(function (p) { return p.id; });       // Wikimedia projektai
   /* šaltiniai su savo API (ne MediaWiki arba be atsitiktinių ir visų puslapių sąrašų): jiems tikslus skaičiavimas nevyksta */
-  function isMW(proj) { return !/^(wikihow|devto|stackexchange|arxiv|standardebooks)$/.test(proj); }
+  function isMW(proj) { return !/^(wikihow|devto|stackexchange|arxiv|standardebooks|europepmc)$/.test(proj); }
   /* šaltiniai, kurių svetainės vadinamos savo vardais (ne kalbomis) */
-  function named(proj) { return /^(fandom|devto|stackexchange|arxiv|standardebooks)$/.test(proj); }
+  function named(proj) { return /^(fandom|devto|stackexchange|arxiv|standardebooks|europepmc)$/.test(proj); }
   /* Fandom wiki, kurios rodomos iš karto (kitas galima pridėti kalbų sąraše įrašius pavadinimą).
      Didžiausios veikiančios iš Wikidata „Fandom wiki ID“ sąrašo, patikrintos 2026-11-29: [adresas, pavadinimas, straipsnių, kalba (jei ne anglų)] */
   var FANDOM = [
@@ -1594,7 +1595,7 @@
     ["iota","Iota","https://iota.stackexchange.com",1087,1639665691],["langdev","Programming Language Design and Implementation","https://langdev.stackexchange.com",993,0],["drones","Drones and Model Aircraft","https://drones.stackexchange.com",948,1639665691],["vegetarianism","Veganism & Vegetarianism","https://vegetarianism.stackexchange.com",784,0],
     ["conlang","Constructed Languages","https://conlang.stackexchange.com",685,0],["genai","GenAI","https://genai.stackexchange.com",658,0],["bioacoustics","Bioacoustics","https://bioacoustics.stackexchange.com",596,0],["communitybuilding","Community Building","https://communitybuilding.stackexchange.com",583,0]];
   /* apytiksliai straipsnių skaičiai: wikiHow – pagal svetainės žemėlapį, DEV – pagal atsitiktinių straipsnių numerių imtį */
-  var EXT_N = { "wikihow:en": 64056, "devto:en": 2750000, "arxiv:en": 700000, "standardebooks:en": 40000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
+  var EXT_N = { "wikihow:en": 64056, "devto:en": 2750000, "arxiv:en": 700000, "standardebooks:en": 40000, "europepmc:en": 4500000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
   SE.forEach(function (x) { var k = "stackexchange:" + x[0]; EXT_N[k] = x[3]; SE_HOST[k] = x[2]; SE_LAUNCH[k] = x[4]; if (x[5]) SE_LANG[k] = x[5]; });
   if (!S.fandoms) S.fandoms = {};       // aplankytos ir pridėtos Fandom wiki: { raktas: { name, lang, dir } }
   function project(id) { return PROJECTS.filter(function (p) { return p.id === id; })[0] || PROJECTS[0]; }
@@ -1608,6 +1609,7 @@
     if (p === "devto") return "https://dev.to";
     if (p === "arxiv") return "https://arxiv.org";
     if (p === "standardebooks") return "https://standardebooks.org";
+    if (p === "europepmc") return "https://europepmc.org";
     if (p === "stackexchange") return SE_HOST[key] || "https://" + c + ".stackexchange.com";
     return "https://" + c + "." + p + ".org";
   }
@@ -2439,8 +2441,68 @@
       return r.slugs[Math.floor(Math.random() * r.slugs.length)];
     });
   }
+  /* Europe PMC: atvirosios prieigos straipsnių pilnas tekstas JATS XML formatu paverčiamas paprastu HTML (be nuotraukų ir literatūros sąrašo) */
+  var EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest";
+  function jatsPage(pmc, txt) {
+    var xml = new DOMParser().parseFromString(txt, "application/xml");
+    if (xml.querySelector("parsererror") || !xml.querySelector("article")) throw missing("Šio straipsnio teksto nėra");
+    var out = document.implementation.createHTMLDocument(""), root = out.createElement("div");
+    var el = function (tag, cls) { var e = out.createElement(tag); if (cls) e.className = cls; return e; };
+    var clean1 = function (s) { return String(s || "").replace(/\s+/g, " ").trim(); };
+    var SKIP = /^(ref-list|ack|fn-group|permissions|supplementary-material|media|sec-meta|object-id|kwd-group|table-wrap-foot|graphic|inline-graphic|alt-text|long-desc|license|app-group)$/;
+    var INLINE = { italic: "i", bold: "b", sup: "sup", sub: "sub", monospace: "code", underline: "u" }, TABLE = /^(table|thead|tbody|tfoot|tr|th|td|colgroup|col)$/;
+    function conv(n, into, d) {
+      [].forEach.call(n.childNodes, function (c) {
+        if (c.nodeType === 3) { into.appendChild(out.createTextNode(c.nodeValue)); return; }
+        if (c.nodeType !== 1) return;
+        var t = c.localName, e;
+        if (SKIP.test(t)) return;
+        if (INLINE[t]) { e = el(INLINE[t]); conv(c, e, d); into.appendChild(e); return; }
+        if (TABLE.test(t)) {
+          e = el(t); ["colspan", "rowspan"].forEach(function (a) { if (c.getAttribute(a)) e.setAttribute(a, c.getAttribute(a)); });
+          conv(c, e, d); into.appendChild(e); return;
+        }
+        switch (t) {
+          case "sec": case "boxed-text": case "table-wrap": case "caption": case "abstract": e = el("div"); conv(c, e, t === "sec" ? d + 1 : d); into.appendChild(e); break;
+          case "title":
+            if (/^(sec|abstract|boxed-text|app)$/.test(c.parentNode.localName)) { e = el("h" + Math.max(2, Math.min(5, d))); } else e = el("b");
+            conv(c, e, d); into.appendChild(e); if (e.tagName === "B") into.appendChild(out.createTextNode(" ")); break;
+          case "p": e = el("p"); conv(c, e, d); into.appendChild(e); break;
+          case "label": e = el("b"); conv(c, e, d); into.appendChild(e); into.appendChild(out.createTextNode(" ")); break;
+          case "fig": case "def-list": e = el("figure"); conv(c, e, d); into.appendChild(e); break;
+          case "list": e = el(/bullet|simple/.test(c.getAttribute("list-type") || "") ? "ul" : "ol"); conv(c, e, d); into.appendChild(e); break;
+          case "list-item": e = el("li"); conv(c, e, d); into.appendChild(e); break;
+          case "disp-formula": case "inline-formula": {
+            var tex = c.querySelector("tex-math"); e = el("span", "wmath"); e.textContent = clean1((tex || c).textContent); into.appendChild(e); break;
+          }
+          default: conv(c, into, d);          // xref, ext-link ir kiti: lieka tik tekstas
+        }
+      });
+    }
+    var meta = xml.querySelector("article-meta"), title = meta && meta.querySelector("title-group > article-title");
+    var name = clean1(title ? title.textContent : pmc);
+    var names = [].map.call(xml.querySelectorAll("article-meta contrib[contrib-type=author] > name"), function (n) {
+      return clean1((n.querySelector("given-names") || { textContent: "" }).textContent + " " + (n.querySelector("surname") || { textContent: "" }).textContent);
+    }).filter(Boolean);
+    if (names.length) { var au = el("p"); au.textContent = names.slice(0, 12).join(", ") + (names.length > 12 ? " ir kt." : ""); root.appendChild(au); }
+    var ab = meta && meta.querySelector("abstract:not([abstract-type])") || (meta && meta.querySelector("abstract"));
+    if (ab) { if (!ab.querySelector(":scope > title")) { var ah = el("h2"); ah.textContent = "Abstract"; root.appendChild(ah); } conv(ab, root, 2); }
+    var body = xml.querySelector("article > body");
+    if (!body) throw missing("Šio straipsnio pilno teksto nėra");
+    conv(body, root, 1);
+    return { title: pmc, name: name, url: "https://europepmc.org/article/PMC/" + pmc, html: root.innerHTML };
+  }
   function fetchPage(key, id) {
     var p = projOf(key);
+    if (p === "europepmc") {
+      var pmc = String(id).trim().replace(/^.*?(PMC\d+).*$/i, "$1").toUpperCase();
+      if (!/^PMC\d+$/.test(pmc)) return Promise.reject(missing());
+      return fetch(EPMC + "/" + pmc + "/fullTextXML").then(function (r) {
+        if (r.status === 404) throw missing("Šio straipsnio pilno teksto nėra");
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      }).then(function (txt) { return jatsPage(pmc, txt); });
+    }
     if (p === "standardebooks") {
       var m = /^(?:https?:\/\/(?:www\.)?standardebooks\.org\/ebooks\/)?([a-z0-9\-]+\/[a-z0-9\-]+)(?:\/[^#]*)?(?:#([a-z0-9\-]+))?$/i.exec(String(id).trim());
       if (!m) return Promise.reject(missing());
@@ -2479,6 +2541,17 @@
     if (p === "wikihow")          // wikiHow API atsitiktinių neduoda: ieškoma pagal atsitiktinį žodį ir imama iš 200 rastų
       return getJson(apiUrl(key) + "&action=app&subcmd=search&num=200&q=" + encodeURIComponent(WH_WORDS[Math.floor(Math.random() * WH_WORDS.length)]))
         .then(function (j) { return shuffle(((j.app || {}).articles || []).map(function (a) { return a.title; })).slice(0, 20); });
+    if (p === "europepmc") {          // Europe PMC: atsitiktinė publikavimo diena nuo 2012 m. – iki 20 jos atvirosios prieigos straipsnių
+      var tryDay = function (n) {
+        var from = Date.UTC(2012, 0, 1), to = Date.now() - 45 * 86400000, dt = new Date(from + Math.random() * (to - from)), day = dt.toISOString().slice(0, 10);
+        return getJson(EPMC + "/search?format=json&resultType=lite&pageSize=100&query=" + encodeURIComponent("FIRST_PDATE:[" + day + " TO " + day + "] AND OPEN_ACCESS:y AND HAS_FT:y")).then(function (j) {
+          var ids = ((j.resultList || {}).result || []).map(function (r) { return r.pmcid; }).filter(Boolean);
+          if (!ids.length && n < 4) return tryDay(n + 1);
+          return shuffle(ids).slice(0, 20);
+        });
+      };
+      return tryDay(1);
+    }
     if (p === "standardebooks") {          // Standard Ebooks: atsitiktinė knyga, o iš jos – iki 20 skyrių atsitiktine tvarka
       var tryBook = function (n) {
         return seRandomBook().then(function (slug) { return seBook(slug).then(function (book) {
@@ -2510,6 +2583,7 @@
   /* paieška: [{ id, name }] */
   function searchSite(key, q, n) {
     var p = projOf(key);
+    if (p === "europepmc") return getJson(EPMC + "/search?format=json&resultType=lite&pageSize=" + n + "&query=" + encodeURIComponent("(" + q + ") AND OPEN_ACCESS:y AND HAS_FT:y")).then(function (j) { return ((j.resultList || {}).result || []).filter(function (r) { return r.pmcid; }).map(function (r) { return { id: r.pmcid, name: String(r.title || r.pmcid).replace(/<[^>]*>/g, "").replace(/\.$/, "") }; }); });
     if (p === "wikihow") return getJson(apiUrl(key) + "&action=app&subcmd=search&num=" + n + "&q=" + encodeURIComponent(q)).then(function (j) { return ((j.app || {}).articles || []).map(function (a) { return { id: a.title, name: a.title }; }); });
     if (p === "stackexchange") return seGet(key, "/search/advanced?order=desc&sort=relevance&pagesize=" + n + "&q=" + encodeURIComponent(q)).then(function (items) { return items.map(function (x) { return { id: String(x.question_id), name: unesc(x.title) }; }); });
     if (p === "devto") return Promise.resolve([]);
@@ -2785,6 +2859,7 @@
     if (proj === "devto") return [["devto:en", "DEV Community", "DEV Community", "ltr"]];
     if (proj === "arxiv") return [["arxiv:en", "arXiv", "arXiv", "ltr"]];
     if (proj === "standardebooks") return [["standardebooks:en", "Standard Ebooks", "Standard Ebooks", "ltr"]];
+    if (proj === "europepmc") return [["europepmc:en", "Europe PMC", "Europe PMC", "ltr"]];
     if (proj === "stackexchange") return SE.map(function (x) { return ["stackexchange:" + x[0], x[1], x[1], "ltr"]; });
     var base = S.langs && S.langs.list && S.langs.list.length ? S.langs.list : LANGS_FALLBACK;
     return base.map(function (l) { var c = (l[4] || { wikipedia: l[0] })[proj]; return c ? [keyOf(proj, c), l[1], l[2], l[3]] : null; }).filter(Boolean);       // senas sąrašas (be l[4]) – tik Vikipedijos
@@ -2811,6 +2886,7 @@
   var langSig = "";
   var EXT_NOTE = {
     wikihow: "wikiHow – tik anglų kalba: kitų kalbų wikiHow neleidžia gauti atsitiktinių straipsnių. Straipsnių skaičius apytikslis (pagal svetainės žemėlapį).",
+    europepmc: "Europe PMC – medicinos ir biologijos straipsniai, kurių pilnas tekstas laisvai prieinamas (PubMed Central). Rodomas tekstas, lentelės ir paveikslų parašai; pačios nuotraukos nerodomos, nes jų serveris neleidžia jų imti automatiškai. Straipsnių skaičius apytikslis.",
     standardebooks: "Standard Ebooks – tvarkingai paruoštos klasikinės knygos angliškai (apie 1 600). Kiekvienas knygos skyrius – atskiras straipsnis. Skyrių skaičius apytikslis.",
     arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Formulės rodomos LaTeX tekstu. Straipsnių skaičius apytikslis.",
     devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Straipsnių skaičius apytikslis.",
@@ -3004,7 +3080,7 @@
     var n = Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[l]) || 1)); addCount[l] = n;
     var box = document.querySelector('#langList .lrow[data-code="' + l + '"] .lcount'); if (box) box.value = n;
     addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
-    var all = S.prog[l] || (S.prog[l] = {}), names = [], tries = 0, ids2 = /^(devto|stackexchange|arxiv|standardebooks)$/.test(projOf(l));
+    var all = S.prog[l] || (S.prog[l] = {}), names = [], tries = 0, ids2 = /^(devto|stackexchange|arxiv|standardebooks|europepmc)$/.test(projOf(l));
     function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
     function fresh(t) { return !isGone(t, l) && !all[norm(t, l)]; }
     /* wiki pavadinimas jau yra sąraše; DEV ir Stack Exchange – gaunamas atsisiuntus straipsnį (kartu patikrinama, ar jis yra) */
@@ -3099,7 +3175,7 @@
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
       row.type = "button"; row.className = "prow" + (x.id === p.id && !everything ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
-      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "devto" || x.id === "arxiv" || x.id === "standardebooks") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
+      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "devto" || x.id === "arxiv" || x.id === "standardebooks" || x.id === "europepmc") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
       el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
         (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
@@ -3757,6 +3833,9 @@
       var m = /\/questions\/(\d+)/.exec(v) || /^(\d+)$/.exec(v);
       if (m) return load(m[1]);
       return searchSite(key, v, 5).then(function (hits) { if (key !== S.lang) return; if (hits.length) load(hits[0].id); else alert("Nieko nerasta: " + v); }, function (e) { alert(e.quota ? "Stack Exchange šiandien daugiau užklausų nebeleidžia." : "Paieška nepavyko."); });
+    }
+    if (p === "europepmc" && !/^PMC\d+$/i.test(v)) {
+      return searchSite(key, v, 5).then(function (hits) { if (key !== S.lang) return; if (hits.length) load(hits[0].id); else alert("Nieko nerasta: " + v); }, function () { alert("Paieška nepavyko."); });
     }
     if (p === "standardebooks" && !/[a-z0-9\-]+\/[a-z0-9\-]+/i.test(v)) return alert("Standard Ebooks paieškos nėra: įrašyk knygos adresą (standardebooks.org/ebooks/autorius/knyga).");
     if (p === "arxiv" && !/\d{4}\.\d{4,5}/.test(v)) return alert("arXiv paieškos nėra: įrašyk straipsnio numerį (pvz. 2401.01234) arba adresą (arxiv.org/abs/…).");
