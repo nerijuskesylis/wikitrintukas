@@ -297,6 +297,7 @@
   #article { touch-action:manipulation; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
   @media (hover: none) { #article { cursor:pointer; } }      /* be šito „iPhone“ neperduoda bakstelėjimo tuščioje vietoje */
   #more { display:none; }
+  .wmath { font-family:"Cambria Math", "STIX Two Math", Georgia, serif; font-style:italic; }
   #startBtn { display:none; }
   .endlist { margin-top:12px; text-align:left; max-width:420px; margin-left:auto; margin-right:auto; }
   .endlist h6 { margin:0 0 4px; font-size:12px; color:var(--mute); font-weight:600; }
@@ -371,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v87 · atnaujinta 2026-12-02 18:31</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v88 · atnaujinta 2026-12-03 07:12</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -765,13 +766,14 @@
     { id: "fandom",      icon: "🎮", name: "Fandom",         desc: "Žaidimų, filmų, serialų ir knygų enciklopedijos", own: true },
     { id: "wikihow",     icon: "🛠️", name: "wikiHow",        desc: "Instrukcijos „kaip padaryti“ (anglų kalba)", own: true },
     { id: "devto",       icon: "💻", name: "DEV",            desc: "Programuotojų straipsniai ir tinklaraščiai (dev.to)", own: true },
+    { id: "arxiv",       icon: "🔬", name: "arXiv",          desc: "Mokslo straipsniai (arxiv.org, tik turintys HTML versiją)", own: true },
     { id: "stackexchange", icon: "❓", name: "Stack Exchange", desc: "Klausimai ir atsakymai įvairiausiomis temomis", own: true }
   ];
   var WM = PROJECTS.filter(function (p) { return !p.own; }).map(function (p) { return p.id; });       // Wikimedia projektai
   /* šaltiniai su savo API (ne MediaWiki arba be atsitiktinių ir visų puslapių sąrašų): jiems tikslus skaičiavimas nevyksta */
-  function isMW(proj) { return !/^(wikihow|devto|stackexchange)$/.test(proj); }
+  function isMW(proj) { return !/^(wikihow|devto|stackexchange|arxiv)$/.test(proj); }
   /* šaltiniai, kurių svetainės vadinamos savo vardais (ne kalbomis) */
-  function named(proj) { return /^(fandom|devto|stackexchange)$/.test(proj); }
+  function named(proj) { return /^(fandom|devto|stackexchange|arxiv)$/.test(proj); }
   /* Fandom wiki, kurios rodomos iš karto (kitas galima pridėti kalbų sąraše įrašius pavadinimą).
      Didžiausios veikiančios iš Wikidata „Fandom wiki ID“ sąrašo, patikrintos 2026-11-29: [adresas, pavadinimas, straipsnių, kalba (jei ne anglų)] */
   var FANDOM = [
@@ -1591,7 +1593,7 @@
     ["iota","Iota","https://iota.stackexchange.com",1087,1639665691],["langdev","Programming Language Design and Implementation","https://langdev.stackexchange.com",993,0],["drones","Drones and Model Aircraft","https://drones.stackexchange.com",948,1639665691],["vegetarianism","Veganism & Vegetarianism","https://vegetarianism.stackexchange.com",784,0],
     ["conlang","Constructed Languages","https://conlang.stackexchange.com",685,0],["genai","GenAI","https://genai.stackexchange.com",658,0],["bioacoustics","Bioacoustics","https://bioacoustics.stackexchange.com",596,0],["communitybuilding","Community Building","https://communitybuilding.stackexchange.com",583,0]];
   /* apytiksliai straipsnių skaičiai: wikiHow – pagal svetainės žemėlapį, DEV – pagal atsitiktinių straipsnių numerių imtį */
-  var EXT_N = { "wikihow:en": 64056, "devto:en": 2750000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
+  var EXT_N = { "wikihow:en": 64056, "devto:en": 2750000, "arxiv:en": 700000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
   SE.forEach(function (x) { var k = "stackexchange:" + x[0]; EXT_N[k] = x[3]; SE_HOST[k] = x[2]; SE_LAUNCH[k] = x[4]; if (x[5]) SE_LANG[k] = x[5]; });
   if (!S.fandoms) S.fandoms = {};       // aplankytos ir pridėtos Fandom wiki: { raktas: { name, lang, dir } }
   function project(id) { return PROJECTS.filter(function (p) { return p.id === id; })[0] || PROJECTS[0]; }
@@ -1603,6 +1605,7 @@
     if (p === "fandom") { var f = c.split("/"); return "https://" + f[0] + ".fandom.com" + (f[1] ? "/" + f[1] : ""); }
     if (p === "wikihow") return "https://www.wikihow.com";
     if (p === "devto") return "https://dev.to";
+    if (p === "arxiv") return "https://arxiv.org";
     if (p === "stackexchange") return SE_HOST[key] || "https://" + c + ".stackexchange.com";
     return "https://" + c + "." + p + ".org";
   }
@@ -2367,8 +2370,34 @@
     "guitar piano photo video email password internet windows android iphone excel word social family parent child teen kid relationship date breakup talk " +
     "speak learn language english spanish money budget save invest tax business resume interview sell buy rent move room kitchen bathroom bed floor wall " +
     "window door roof car tire oil battery light lamp ice snow rain summer winter christmas halloween birthday holiday poem story book read letter card").split(" ");
+  /* arXiv: straipsnis imamas iš arxiv.org/html (LaTeXML), paliekamas tik tekstas, paveikslai ir lentelės; formulės – LaTeX tekstu, literatūros sąrašas išmetamas */
+  function arxivPage(aid, txt) {
+    var doc = new DOMParser().parseFromString(txt, "text/html"), art = doc.querySelector("article.ltx_document");
+    if (!art) throw missing("Šis straipsnis neturi HTML versijos");
+    var h = art.querySelector("h1.ltx_title_document"), name = h ? h.textContent.replace(/\s+/g, " ").trim() : "arXiv:" + aid;
+    if (h) h.remove();
+    art.querySelectorAll(".ltx_bibliography, nav, header, footer, button, .ltx_pagination, .ltx_page_navbar, .ltx_dates, .ltx_role_email, .package-alerts").forEach(function (n) { n.remove(); });
+    art.querySelectorAll("math").forEach(function (m) {
+      var sp = doc.createElement("span"); sp.className = "wmath"; sp.textContent = (m.getAttribute("alttext") || m.textContent).replace(/\s+/g, " ").trim(); m.replaceWith(sp);
+    });
+    art.querySelectorAll("img").forEach(function (img) {
+      var s = img.getAttribute("src") || "";
+      if (s && !/^(https?:|data:|\/\/)/i.test(s)) img.setAttribute("src", new URL(s, "https://arxiv.org/html/").href);       // paveikslėlių adresai santykiniai
+    });
+    return { title: aid, name: name, url: "https://arxiv.org/abs/" + aid, html: art.innerHTML };
+  }
   function fetchPage(key, id) {
     var p = projOf(key);
+    if (p === "arxiv") {
+      var aid = String(id).trim().replace(/^(https?:\/\/)?(www\.)?arxiv\.org\/(abs|html|pdf)\//i, "").replace(/\.pdf$/i, "").replace(/v\d+$/i, "");
+      if (!/^\d{4}\.\d{4,5}$/.test(aid)) return Promise.reject(missing());
+      var noHtml = function () { return new Promise(function (ok) { setTimeout(ok, 400); }).then(function () { throw missing("Šis straipsnis neturi HTML versijos"); }); };       // pauzė, kad nebūtų per daug užklausų iš eilės
+      return fetch("https://arxiv.org/html/" + aid).then(function (r) {
+        if (r.status === 404) return noHtml();
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text().then(function (txt) { return arxivPage(aid, txt); });
+      }, function (e) { if (navigator.onLine === false) throw e; return noHtml(); });          // 404 be CORS antraštės naršyklei atrodo kaip tinklo klaida
+    }
     if (p === "devto") {
       var path = /^\d+$/.test(id) ? id : String(id).replace(/^(https?:\/\/)?dev\.to\//, "").split("/").slice(0, 2).map(encodeURIComponent).join("/");
       return getJson("https://dev.to/api/articles/" + path).then(function (j) {
@@ -2392,6 +2421,14 @@
     if (p === "wikihow")          // wikiHow API atsitiktinių neduoda: ieškoma pagal atsitiktinį žodį ir imama iš 200 rastų
       return getJson(apiUrl(key) + "&action=app&subcmd=search&num=200&q=" + encodeURIComponent(WH_WORDS[Math.floor(Math.random() * WH_WORDS.length)]))
         .then(function (j) { return shuffle(((j.app || {}).articles || []).map(function (a) { return a.title; })).slice(0, 20); });
+    if (p === "arxiv") {          // arXiv: atsitiktiniai numeriai nuo 2312 (nuo tada yra HTML versijos); neegzistuojantys ar be HTML praleidžiami
+      var d = new Date(), last = (d.getFullYear() % 100) * 12 + d.getMonth() + 1, first = 23 * 12 + 12, a2 = [], pad = function (n, w) { return ("00000" + n).slice(-w); };
+      for (var k = 0; k < 20; k++) {
+        var mi = first + Math.floor(Math.random() * (last - first + 1)), yy = Math.floor((mi - 1) / 12), mm = mi - yy * 12;
+        a2.push(pad(yy, 2) + pad(mm, 2) + "." + pad(1 + Math.floor(Math.random() * (yy >= 25 ? 30000 : 26000)), 5));
+      }
+      return Promise.resolve(a2);
+    }
     if (p === "devto") {          // DEV: atsitiktiniai numeriai iki naujausio straipsnio (maždaug pusė jų – ištrinti ar juodraščiai, tada imamas kitas)
       var max = S.devMax && Date.now() - S.devMax.ts < 86400000 ? Promise.resolve(S.devMax.id)
         : getJson("https://dev.to/api/articles/latest?per_page=1").then(function (j) { S.devMax = { id: j[0].id, ts: Date.now() }; return j[0].id; });
@@ -2679,6 +2716,7 @@
     }
     if (proj === "wikihow") return [["wikihow:en", "English", "anglų", "ltr"]];
     if (proj === "devto") return [["devto:en", "DEV Community", "DEV Community", "ltr"]];
+    if (proj === "arxiv") return [["arxiv:en", "arXiv", "arXiv", "ltr"]];
     if (proj === "stackexchange") return SE.map(function (x) { return ["stackexchange:" + x[0], x[1], x[1], "ltr"]; });
     var base = S.langs && S.langs.list && S.langs.list.length ? S.langs.list : LANGS_FALLBACK;
     return base.map(function (l) { var c = (l[4] || { wikipedia: l[0] })[proj]; return c ? [keyOf(proj, c), l[1], l[2], l[3]] : null; }).filter(Boolean);       // senas sąrašas (be l[4]) – tik Vikipedijos
@@ -2705,6 +2743,7 @@
   var langSig = "";
   var EXT_NOTE = {
     wikihow: "wikiHow – tik anglų kalba: kitų kalbų wikiHow neleidžia gauti atsitiktinių straipsnių. Straipsnių skaičius apytikslis (pagal svetainės žemėlapį).",
+    arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Formulės rodomos LaTeX tekstu. Straipsnių skaičius apytikslis.",
     devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Straipsnių skaičius apytikslis.",
     stackexchange: "Kiekvienas klausimas su visais atsakymais – vienas straipsnis. Stack Exchange iš vieno interneto adreso leidžia apie 300 užklausų per parą (vienos užklausos užtenka 20 atsitiktinių klausimų)."
   };
@@ -2896,7 +2935,7 @@
     var n = Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[l]) || 1)); addCount[l] = n;
     var box = document.querySelector('#langList .lrow[data-code="' + l + '"] .lcount'); if (box) box.value = n;
     addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
-    var all = S.prog[l] || (S.prog[l] = {}), names = [], tries = 0, ids2 = /^(devto|stackexchange)$/.test(projOf(l));
+    var all = S.prog[l] || (S.prog[l] = {}), names = [], tries = 0, ids2 = /^(devto|stackexchange|arxiv)$/.test(projOf(l));
     function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
     function fresh(t) { return !isGone(t, l) && !all[norm(t, l)]; }
     /* wiki pavadinimas jau yra sąraše; DEV ir Stack Exchange – gaunamas atsisiuntus straipsnį (kartu patikrinama, ar jis yra) */
@@ -2991,7 +3030,7 @@
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
       row.type = "button"; row.className = "prow" + (x.id === p.id && !everything ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
-      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : x.id === "devto" ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
+      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "devto" || x.id === "arxiv") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
       el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
         (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
@@ -3629,7 +3668,7 @@
   var st, hitIds = {};
   $("q").addEventListener("input", function () {
     var v = this.value.trim(), key = S.lang; clearTimeout(st);
-    if (v.length < 2 || /^(devto|stackexchange)$/.test(projOf(key))) return;        // Stack Exchange – tik paspaudus Enter (dėl užklausų ribos); DEV paieškos neturi
+    if (v.length < 2 || /^(devto|stackexchange|arxiv)$/.test(projOf(key))) return;        // Stack Exchange – tik paspaudus Enter (dėl užklausų ribos); DEV paieškos neturi
     st = setTimeout(function () {
       searchSite(key, v, 15).then(function (hits) {
         if (key !== S.lang) return;
@@ -3650,6 +3689,7 @@
       if (m) return load(m[1]);
       return searchSite(key, v, 5).then(function (hits) { if (key !== S.lang) return; if (hits.length) load(hits[0].id); else alert("Nieko nerasta: " + v); }, function (e) { alert(e.quota ? "Stack Exchange šiandien daugiau užklausų nebeleidžia." : "Paieška nepavyko."); });
     }
+    if (p === "arxiv" && !/\d{4}\.\d{4,5}/.test(v)) return alert("arXiv paieškos nėra: įrašyk straipsnio numerį (pvz. 2401.01234) arba adresą (arxiv.org/abs/…).");
     if (p === "devto" && !/^\d+$/.test(v) && !/dev\.to\/[^\/]+\/./.test(v)) return alert("DEV paieškos neturi: įrašyk straipsnio adresą (dev.to/…) arba numerį.");
     load(v);
   };
