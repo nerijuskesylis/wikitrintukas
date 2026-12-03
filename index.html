@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v95 · atnaujinta 2026-12-03 17:54</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v96 · atnaujinta 2026-12-03 21:43</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2302,7 +2302,11 @@
       b.onclick = fn; box.appendChild(b); return b;
     };
     if (back) add("↩ Grįžti: " + (back.n || back.t), "primary", "", function () { goBack(back); });
-    add("➡ Kitas straipsnis: " + siteName(S.lang), back ? "" : "primary", "Kitas atsitiktinis straipsnis iš tos pačios svetainės (" + siteTitle(S.lang) + ")", nextSame);
+    /* įjungtas Random: toliau galima gauti atsitiktinę užduotį iš visų šaltinių (ar visų pasirinkto šaltinio kalbų), o ne tik iš ką tik parinktos svetainės */
+    var rnd = randomOn();
+    if (rnd) add("🎲 Kita atsitiktinė užduotis" + (S.rand.proj === "all" ? " (visi šaltiniai)" : " (" + project(S.rand.proj).name + ", atsitiktinė kalba)"), back ? "" : "primary",
+      "Atsitiktinai parenkama nauja svetainė ir jos straipsnis, kaip paspaudus Random", function () { if (!loading) randomArticle(); });
+    add("➡ Kitas straipsnis: " + siteName(S.lang), back || rnd ? "" : "primary", "Kitas atsitiktinis straipsnis iš tos pačios svetainės (" + siteTitle(S.lang) + ")", nextSame);
     var more = startedToContinue();
     var open = function (m) { if (m.lang !== S.lang) switchLang(m.lang); load(m.p.t); };
     if (more.length) add("↻ Tęsti pradėtus straipsnius (" + more.length + ")", "", "Atidaro pradėtą straipsnį: " + (more[0].p.n || more[0].p.t) + " (" + siteTitle(more[0].lang) + ")", function () { open(more[0]); });
