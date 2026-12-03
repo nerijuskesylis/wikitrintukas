@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v92 · atnaujinta 2026-12-03 07:43</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v93 · atnaujinta 2026-12-03 09:01</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -497,7 +497,28 @@
   var S = { money: 0, total: 0, destroyed: 0, lang: "lt", scroll: false, up: {} };        // scroll: ar puslapis pats slenka paskui darbininkus (išjungta, kol neįjungsi)
   try { var saved = JSON.parse(localStorage.getItem(KEY)); if (saved) for (var k in saved) S[k] = saved[k]; } catch (e) {}
   var frozen = false;       // įkeliant progresą iš failo dabartinis nebeįrašomas, kad neužrašytų įkelto
-  function save() { if (frozen) return; snapshot(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  var memWarn = null;
+  function memNotice(failed, kb) {
+    if (!memWarn) {
+      memWarn = document.createElement("div");
+      memWarn.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;cursor:pointer";
+      memWarn.onclick = function () { memWarn.style.display = "none"; };
+      document.body.appendChild(memWarn);
+    }
+    memWarn.textContent = (failed ? "⚠ Vietinė atmintis PILNA – progresas nebesisaugo! " : "⚠ Vietinė atmintis beveik pilna (" + kb + " KB iš ~5000 KB). ") + "Eksportuokite / sinchronizuokite su GitHub. (Bakstelėkite, kad paslėptumėte.)";
+    memWarn.style.display = "block";
+  }
+  var memShown = 0;
+  function save() {
+    if (frozen) return; snapshot();
+    try {
+      var str = JSON.stringify(S);
+      localStorage.setItem(KEY, str);
+      var kb = Math.round(str.length * 2 / 1024);
+      if (kb > 3800) { if (Date.now() - memShown > 600000) { memShown = Date.now(); memNotice(false, kb); } }
+      else if (memWarn) memWarn.style.display = "none";
+    } catch (e) { if (Date.now() - memShown > 60000) { memShown = Date.now(); memNotice(true); } }
+  }
 
   /* pradėtų (dar nebaigtų) straipsnių progresas: ištrintų taikinių atkarpos "r" ir apgadintų taikinių padaryta žala "d"; po 50 naujausių kiekvienai kalbai */
   var STARTED_MAX = 50, dirty = false;
