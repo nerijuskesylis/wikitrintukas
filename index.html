@@ -146,7 +146,8 @@
   @media (max-width: 1250px) { .head-stats { display:none; } }
   @media (max-width: 1150px) { #orig .lbl { display:none; } }
   /* nustatymai (krumpliaratis); taškas ant jo – progreso failui reikia dėmesio */
-  #setBox { position:relative; }
+  #setBox { position:relative; display:flex; align-items:center; gap:6px; }
+  #dieBtn { font-size:19px; line-height:1; padding:6px 10px; background:#fff; }          /* 🎲 naujas straipsnis pagal pasirinktą svetainę arba Random */
   @media (max-width: 1250px) { #setBox { margin-left:auto; } }
   #gear { position:relative; font-size:19px; line-height:1; padding:6px 10px; background:#fff; }
   #gear.warn::after { content:""; position:absolute; top:-4px; right:-4px; width:11px; height:11px; border-radius:50%; background:#d97706; border:2px solid #fff; }
@@ -376,7 +377,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v107 · atnaujinta 2026-12-04 13:29</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v108 · atnaujinta 2026-12-04 13:31</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -405,6 +406,7 @@
   <button id="orig" disabled title="Atveria tikrą šį straipsnį originalioje svetainėje naujame skirtuke">↗<span class="lbl"> Eiti į originalų straipsnį</span></button>
   <div class="head-stats"><div id="wikiLeft">–</div><div>Sunaikinta straipsnių: <b id="destroyed">0</b></div></div>
   <div id="setBox">
+    <button type="button" id="dieBtn" title="Naujas atsitiktinis straipsnis" aria-label="Naujas atsitiktinis straipsnis">🎲</button>
     <button type="button" id="gear" title="Nustatymai" aria-label="Nustatymai" aria-haspopup="true" aria-expanded="false">⚙</button>
     <div id="setPanel" hidden>
       <fieldset id="findSet">
@@ -2836,6 +2838,7 @@
   function randomArticle() {
     if (loading) return;
     clearTimeout(retryTimer);
+    snapshot();                                    // pradėto straipsnio progresas įsimenamas prieš keičiant svetainę
     if (!randomOn()) return siteRandom();
     var scope = S.rand.proj === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return p !== "steam" || steamReady(); }) : [S.rand.proj];
     var pools = scope.map(function (p) { return randomSites(p, S.rand.level); }).filter(function (x) { return x.length; });
@@ -3781,6 +3784,8 @@
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
     $("orig").disabled = !current;
+    var dt = "Naujas atsitiktinis straipsnis: " + (randomOn() ? (S.rand.proj === "all" ? "Random (visi šaltiniai)" : "Random (" + project(S.rand.proj).name + ")") : siteTitle(S.lang));
+    if ($("dieBtn").title !== dt) $("dieBtn").title = dt;
     $("money").textContent = fmt(S.money);
     $("total").textContent = fmt(S.total);
     var bt = fmtDur(S.boost || 0);
@@ -3978,6 +3983,8 @@
   };
   function openSettings(open) { $("setPanel").hidden = !open; $("gear").setAttribute("aria-expanded", open); }
   $("gear").onclick = function () { openSettings($("setPanel").hidden); };
+  /* 🎲: Random režime – nauja atsitiktinė užduotis (visi šaltiniai ar pasirinktas šaltinis), kitaip – atsitiktinis straipsnis dabar pasirinktoje svetainėje */
+  $("dieBtn").onclick = function () { if (loading) return; openSettings(false); randomArticle(); };
   if (!/^(top|bottom|random)$/.test(S.order)) S.order = "top";
   [].forEach.call(document.querySelectorAll("#orderSet input"), function (r) {
     r.checked = r.value === S.order;
