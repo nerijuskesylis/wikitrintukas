@@ -275,12 +275,6 @@
   #ghBox h5 { font-size:13px; }
   #ghStatus.warn { color:#a4511f; font-weight:600; }
   #ghStatus.ok { color:var(--green); }
-  #cfBox { margin-top:12px; padding-top:12px; border-top:1px solid #eaecf0; }
-  #cfBox h5 { font-size:13px; }
-  #cfForm { display:grid; gap:6px; margin-top:8px; }
-  #cfForm[hidden] { display:none; }
-  #cfForm input { width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:2px; }
-  #cfOff { margin:6px 0; }
   #ghForm { display:grid; gap:6px; margin-top:8px; }
   #ghForm[hidden] { display:none; }
   #ghForm input { width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:2px; }
@@ -333,7 +327,7 @@
     #orig { order:5; }
     #startBtn:not([hidden]) { display:block; order:5; flex:0 0 auto; }
     #projPanel, #langPanel, #setPanel { left:8px; right:8px; width:auto; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); }
-    input[type=search], #ghForm input, #cfForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
+    input[type=search], #ghForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
     .layout { display:block; padding:0 12px 130px; }
     #article { overflow-x:auto; }
     .wscroll { overflow-x:auto; clear:both; }
@@ -383,7 +377,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v110 · atnaujinta 2026-12-04 15:04</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v111 · atnaujinta 2026-12-04 15:13</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -461,17 +455,7 @@
         </div>
         <div id="ghButtons"></div>
       </div>
-      <div id="cfBox">
-        <h5>Apsauga nuo sukčiavimo (Cloudflare)</h5>
-        <div class="sub" id="cfStatus"></div>
-        <div id="cfForm">
-          <input type="text" id="cfUrl" placeholder="Worker adresas (https://….workers.dev)" autocomplete="off" spellcheck="false" aria-label="Cloudflare Worker adresas">
-          <input type="password" id="cfCode" placeholder="įjungimo kodas" autocomplete="off" aria-label="Įjungimo kodas">
-          <button type="button" id="cfOn">Įjungti</button>
-        </div>
-        <button type="button" id="cfOff" hidden>Išjungti apsaugą</button>
-        <div class="sub">Kas kelias minutes žaidimas Worker'iui nusiunčia taškus, sunaikintų straipsnių skaičių, trintuko lygį ir ×2 laiką. Jei pokytis per didelis (neįmanomas per praėjusį laiką), progresas sumažinamas iki leistino.</div>
-      </div>
+      <div class="sub" id="ledgerNote"></div>
       <div class="sub totline" id="verSet"></div>
     </div>
   </div>
@@ -540,6 +524,7 @@
   function save() {
     if (frozen) return; snapshot();
     try {
+      if (S.led) S.k = ledgerHash();          // kontrolinė suma: pakeitus progresą ne žaidime ji nebesutaps
       var str = JSON.stringify(S);
       localStorage.setItem(KEY, str);
       var kb = Math.round(str.length * 2 / 1024);
@@ -604,7 +589,7 @@
     Object.keys(d.chars).forEach(function (c) { T.chars[c] = (T.chars[c] || 0) - d.chars[c]; if (T.chars[c] <= 0) delete T.chars[c]; });
     charSum = Object.keys(T.chars).reduce(function (s, c) { return s + T.chars[c]; }, 0);
     ["words", "images", "px", "lines", "linePx", "boxes", "boxPx"].forEach(function (k) { T[k] = Math.max(0, (T[k] || 0) - d[k]); });
-    S.total = Math.max(0, S.total - g); S.money -= g;          // taškai gali nukristi ir žemiau nulio (skola, kol vėl uždirbama)
+    var t0 = S.total; S.total = Math.max(0, S.total - g); S.money -= g; if (S.led) S.led.o += t0 - g - S.total;          // taškai gali nukristi ir žemiau nulio (skola, kol vėl uždirbama)
     var key = norm(current.title), name = current.name || current.title;
     delete started()[key];
     if (S.last && S.last[S.lang] && norm(S.last[S.lang]) === key) delete S.last[S.lang];
@@ -799,6 +784,50 @@
   function perSec() { return 100 * lv("worker"); }       // vienas trintuko lygis – 100 gyvybių per sekundę
   if (!S.up) S.up = {};
   if (!lv("worker")) S.up.worker = 1;                     // pirmas trintukas – nemokamai (žaidimo pradžioje)
+
+  /* ---------- progreso patikra: ar skaičiai pakeisti ne žaidime ----------
+     Žaidimas veda atskirą žurnalą S.led (išleista trintukams, gautos premijos, nupirktų lygių ir sunaikintų straipsnių skaičius, ×2 laiko gavimas ir sunaudojimas)
+     bei kontrolinę sumą S.k. Atidarant tikrinama, ar sutampa: pinigai = ištrinta − išleista + premijos + pradinis skirtumas; lygis = pradinis + nupirkta;
+     straipsnių = pradinis + sunaikinta; ×2 laikas = pradinis + gauta − sunaudota; kontrolinė suma. Nesutapus – įspėjimas ir įrašas S.tamper (progresas neatimamas). */
+  var LED_SALT = "wt·kn7q2·ledger";
+  function cyrb53(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57, i, ch;
+    for (i = 0; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  function upSum() { var s = 0; for (var k in S.up) s += S.up[k] || 0; return s; }
+  function ledgerNew() { return { sp: 0, pr: 0, o: S.money - S.total, u0: upSum(), nb: 0, d0: S.destroyed, nf: 0, b0: S.boost || 0, be: 0, bu: 0 }; }
+  function ledgerHash() { return cyrb53([S.total, S.money, S.destroyed, S.boost || 0, upSum(), JSON.stringify(S.led), LED_SALT].join("|")); }
+  function ledgerCheck() {
+    if (!S.led || typeof S.led !== "object") { S.led = ledgerNew(); return []; }          // senas progresas (be žurnalo): tikrinama nuo šiol
+    var L = S.led, bad = [], tol = 1 + 1e-9 * Math.max(Math.abs(S.money), Math.abs(S.total));
+    if (S.k !== ledgerHash()) bad.push("kontrolinė suma");
+    if (Math.abs(S.money - (S.total - L.sp + L.pr + L.o)) > tol) bad.push("taškai arba ištrinta");
+    if (upSum() !== L.u0 + L.nb) bad.push("trintuko lygis");
+    if (S.destroyed !== L.d0 + L.nf) bad.push("sunaikintų straipsnių skaičius");
+    if (Math.abs((S.boost || 0) - (L.b0 + L.be - L.bu)) > 1e-6 * Math.max(1, L.b0 + L.be) + 0.05) bad.push("×2 laikas");
+    return bad;
+  }
+  var tamperNow = ledgerCheck();
+  if (tamperNow.length) {          // užfiksuojama ir žurnalas pradedamas iš naujo, kad įspėjimas nesikartotų kiekvieną kartą
+    S.tamper = (S.tamper || []).concat([{ t: Date.now(), what: tamperNow }]).slice(-5);
+    S.led = ledgerNew();
+  }
+  function showLedger() {
+    var n = (S.tamper || []).length, last = n ? S.tamper[n - 1] : null;
+    var txt = n ? "⚠ Progreso patikra: pakeitimų ne žaidime aptikta " + n + " k. (paskutinį kartą " + new Date(last.t).toLocaleString("lt-LT") + ": " + last.what.join(", ") + ")." : "🛡 Progreso patikra: pakeitimų ne žaidime nerasta.";
+    if ($("ledgerNote").textContent !== txt) $("ledgerNote").textContent = txt;
+  }
+  showLedger();
+  if (tamperNow.length) {
+    var tb = document.createElement("div");
+    tb.style.cssText = "position:fixed;left:8px;right:8px;bottom:60px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;cursor:pointer";
+    tb.textContent = "⚠ Aptiktas progreso pakeitimas ne žaidime (nesutampa: " + tamperNow.join(", ") + "). Tai užfiksuota nustatymuose. (Bakstelėkite, kad paslėptumėte.)";
+    tb.onclick = function () { tb.style.display = "none"; };
+    document.body.appendChild(tb);
+  }
   function fmt(n) {
     if (n < 100000) return Math.floor(n).toLocaleString("lt-LT");
     if (n < 1e6) return (n / 1e3).toFixed(1) + " tūkst.";
@@ -2353,10 +2382,11 @@
   function finished() {
     if (!current || current.done) return;
     current.done = true; left = 0;
-    S.destroyed++; markGone(current.title); delete started()[norm(current.title)];
+    S.destroyed++; if (S.led) S.led.nf++; markGone(current.title); delete started()[norm(current.title)];
     var r = reward(full), boost = full / BOOST_PER;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos
     S.money += r.lang + r.total + r.count;
     S.boost = (S.boost || 0) + boost;
+    if (S.led) { S.led.pr += r.lang + r.total + r.count; S.led.be += boost; }
     (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r, boost: boost };       // kad langas liktų ir perkrovus puslapį
     var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
     S.back = null;
@@ -3870,7 +3900,7 @@
       row.querySelector("button").onclick = function () {
         var u = SHOP.filter(function (x) { return x.id === row.dataset.id; })[0], c = cost(u);
         if (S.money < c || (u.max && lv(u.id) >= u.max)) return;
-        S.money -= c; S.up[u.id] = lv(u.id) + 1; save(); render();
+        S.money -= c; S.up[u.id] = lv(u.id) + 1; if (S.led) { S.led.sp += c; S.led.nb++; } save(); render();
       };
     });
   }
@@ -4002,7 +4032,7 @@
     if (current && !current.done) {
       /* įjungus ×2 – dvigubai greičiau, bet tik tiek, kiek sukaupta bonuso laiko (jis mažėja po sekundę per sekundę) */
       var fast = boostOn() && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
-      if (fast > 0) S.boost -= fast;
+      if (fast > 0) { S.boost -= fast; if (S.led) S.led.bu += fast; }
       acc += perSec() * (dt + fast);
       acc = eraseNext(acc).rest;
       var w = S.scroll && !document.hidden && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
@@ -4099,73 +4129,6 @@
   $("startedBars").onchange = function () { S.startedBars = this.checked; applyBars(this.checked); save(); };
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
-  /* ---------- apsauga nuo sukčiavimo (Cloudflare Worker, žr. cloudflare-worker.js) ----------
-     Worker'is prisimena paskutinį patvirtintą tašką ir tikrina, ar pokytis įmanomas per praėjusį laiką. S.cf = { pid, sk } yra progreso faile
-     (kad kitas įrenginys tą pačią apsaugą tęstų), o Worker'io adresas ir įrenginio numeris – tik šioje naršyklėje. */
-  var CF_KEY = "wikitrintukas_cf", CF_EVERY = 5 * 60000, cf = { url: "", dev: "" }, cfBusy = false, cfSent = "", cfWhen = 0, cfMsg = "", cfBanner = null;
-  try { cf = Object.assign(cf, JSON.parse(localStorage.getItem(CF_KEY)) || {}); } catch (e) {}
-  if (!/^[a-z0-9]{8,64}$/.test(cf.dev || "")) cf.dev = (Math.random().toString(36).slice(2) + "00000000").slice(0, 8) + Date.now().toString(36);
-  function cfStore() { try { localStorage.setItem(CF_KEY, JSON.stringify(cf)); } catch (e) {} }
-  cfStore();
-  function cfClaim() { return { T: S.total, D: S.destroyed, L: lv("worker"), M: S.money, B: S.boost || 0 }; }
-  function cfPost(path, body) {          // be Content-Type antraštės: naršyklė nesiunčia išankstinės užklausos
-    return fetch(cf.url + path, { method: "POST", body: JSON.stringify(body) }).then(function (r) {
-      return r.json().then(function (j) { j.status = r.status; return j; }, function () { return { status: r.status, error: "HTTP " + r.status }; });
-    });
-  }
-  function cfNotice(before, a, changed) {
-    if (!cfBanner) {
-      cfBanner = document.createElement("div");
-      cfBanner.style.cssText = "position:fixed;left:8px;right:8px;bottom:60px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;cursor:pointer";
-      cfBanner.onclick = function () { cfBanner.style.display = "none"; };
-      document.body.appendChild(cfBanner);
-    }
-    var names = { T: "ištrinta", D: "straipsnių", L: "trintuko lygis", M: "taškai", B: "×2 laikas" }, parts = changed.map(function (k) { return names[k] + " " + fmt(before[k]) + " → " + fmt(a[k]); });
-    cfBanner.textContent = "⚠ Apsauga: progresas sumažintas iki patvirtinto (" + parts.join("; ") + "). Jei tai klaida, Nustatymuose išjunkite apsaugą. (Bakstelėkite, kad paslėptumėte.)";
-    cfBanner.style.display = "block";
-  }
-  function cfApply(before, a, changed) {          // keičiamos tik apkarpytos reikšmės (per tą trumpą laiką žaista toliau – to nenumetame)
-    var set = { T: function () { if (a.T < S.total) S.total = a.T; }, D: function () { if (a.D < S.destroyed) S.destroyed = a.D; },
-      L: function () { if (a.L < lv("worker")) S.up.worker = a.L; }, M: function () { if (a.M < S.money) S.money = a.M; }, B: function () { if (a.B < (S.boost || 0)) S.boost = a.B; } };
-    changed.forEach(function (k) { if (set[k]) set[k](); });
-    try { localStorage.setItem("wikitrintukas_cf_before", JSON.stringify({ when: Date.now(), claim: before, allowed: a, changed: changed })); } catch (e) {}
-    cfSent = ""; save(); render(); showStats(); cfNotice(before, a, changed);
-  }
-  function cfSync(force) {
-    if (!cf.url || !S.cf || cfBusy || frozen) return Promise.resolve();
-    var claim = cfClaim(), sig = [claim.T, claim.D, claim.L, claim.M, claim.B].join(":");
-    if (force !== true && sig === cfSent) return Promise.resolve();          // nieko nepasikeitė – Worker'io neapkraunama
-    cfBusy = true;
-    return cfPost("/sync", { pid: S.cf.pid, sk: S.cf.sk, dev: cf.dev, claim: claim }).then(function (j) {
-      if (j.ok) { cfWhen = Date.now(); cfMsg = ""; cfSent = sig; if (j.clamped && j.allowed) cfApply(claim, j.allowed, j.changed || []); }
-      else cfMsg = j.error || ("HTTP " + j.status);
-    }).catch(function () { cfMsg = "nėra ryšio"; }).then(function () { cfBusy = false; showCf(); });
-  }
-  function showCf() {
-    var on = !!(cf.url && S.cf), txt;
-    $("cfForm").hidden = on; $("cfOff").hidden = !on;
-    $("cfCode").hidden = !!S.cf;          // jau įjungtas kitame įrenginyje (pid yra faile): reikia tik adreso
-    $("cfOn").textContent = S.cf ? "Prijungti" : "Įjungti";
-    if (on) txt = (cfWhen ? "✔ Patvirtinta " + new Date(cfWhen).toLocaleTimeString("lt-LT") : "Įjungta, laukiama patvirtinimo…") + (cfMsg ? " · ⚠ " + cfMsg : "");
-    else txt = (S.cf ? "Šio progreso apsauga įjungta kitame įrenginyje; įrašykite Worker adresą." : "Išjungta.") + (cfMsg ? " ⚠ " + cfMsg : "");
-    if ($("cfStatus").textContent !== txt) $("cfStatus").textContent = txt;
-  }
-  $("cfUrl").value = cf.url || "";
-  $("cfOn").onclick = function () {
-    var url = $("cfUrl").value.trim().replace(/\/+$/, ""), code = $("cfCode").value;
-    if (!/^https?:\/\/[^\s\/]+/.test(url)) { cfMsg = "Įrašykite Worker adresą (https://…)"; return showCf(); }
-    if (!S.cf && !code) { cfMsg = "Įrašykite įjungimo kodą"; return showCf(); }
-    cf.url = url; cfStore(); cfMsg = "jungiama…"; showCf();
-    if (S.cf) { cfSync(true); return; }
-    cfBusy = true;
-    cfPost("/enroll", { code: code, dev: cf.dev, claim: cfClaim() }).then(function (j) {
-      if (j.ok && j.pid) { S.cf = { pid: j.pid, sk: j.sk }; cfMsg = ""; cfSent = ""; cfWhen = Date.now(); $("cfCode").value = ""; save(); }
-      else cfMsg = j.error || ("HTTP " + j.status);
-    }).catch(function () { cfMsg = "nepavyko prisijungti prie Worker'io"; }).then(function () { cfBusy = false; showCf(); });
-  };
-  $("cfOff").onclick = function () { if (!confirm("Išjungti apsaugą šiame progrese? Vėl įjungti reikės kodo.")) return; delete S.cf; cfSent = ""; cfWhen = 0; cfMsg = ""; save(); showCf(); };
-  showCf();
-  setTimeout(cfSync, 8000); setInterval(cfSync, CF_EVERY);
   var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") PANELS.forEach(function (p) { if (!$(p[0]).hidden) { p[2](false); $(p[3]).focus(); } });
