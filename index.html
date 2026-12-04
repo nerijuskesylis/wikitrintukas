@@ -377,7 +377,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v108 · atnaujinta 2026-12-04 13:31</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v109 · atnaujinta 2026-12-04 14:45</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -744,11 +744,14 @@
   function isGone(t, l) {
     l = l || S.lang;
     var g = S.gone[l] || {}, k = norm(t, l), has = Object.prototype.hasOwnProperty;
-    return has.call(g, k) || (caseSensitive(l) && !S.caseFixed[l] && has.call(g, capital(k)));
+    var pk = parentKey(l);
+    return has.call(g, k) || (caseSensitive(l) && !S.caseFixed[l] && has.call(g, capital(k))) || (!!pk && has.call(S.gone[pk] || {}, k));
   }
   function markGone(t) {
     if (caseSensitive(S.lang) && !S.gone[S.lang]) S.caseFixed[S.lang] = 1;       // senų raktų šioje svetainėje nėra
     (S.gone[S.lang] || (S.gone[S.lang] = {}))[norm(t)] = 1;
+    var pk = parentKey(S.lang);          // mėnesio straipsnis įskaitomas ir „Visiems mėnesiams“
+    if (pk) (S.gone[pk] || (S.gone[pk] = {}))[norm(t, pk)] = 1;
   }
   /* seni didžiąja raide įrašyti raktai: jei toks puslapis yra mažąja raide, laikoma, kad sunaikintas jis (o didžiąja – jei yra – dar likęs) */
   function fixCase(l) {
@@ -1635,6 +1638,27 @@
   /* apytiksliai straipsnių skaičiai: wikiHow – pagal svetainės žemėlapį, DEV – pagal atsitiktinių straipsnių numerių imtį */
   var EXT_N = { "steam:en": 193041, "pcgamingwiki:en": 57242, "wikihow:en": 64056, "devto:en": 2750000, "arxiv:en": 700000, "standardebooks:en": 40000, "europepmc:en": 4500000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
   SE.forEach(function (x) { var k = "stackexchange:" + x[0]; EXT_N[k] = x[3]; SE_HOST[k] = x[2]; SE_LAUNCH[k] = x[4]; if (x[5]) SE_LANG[k] = x[5]; });
+  /* arXiv ir Europe PMC: vietoje kalbos – mėnesiai (raktai arxiv:2503, europepmc:2025-03); „en“ – visi mėnesiai kartu.
+     Mėnesio straipsnis, sunaikintas „Visuose mėnesiuose“, ten ir lieka (isGone/markGone žiūri į tėvinį raktą). */
+  var LT_MONTH = ["sausis", "vasaris", "kovas", "balandis", "gegužė", "birželis", "liepa", "rugpjūtis", "rugsėjis", "spalis", "lapkritis", "gruodis"], MCACHE = {};
+  var DEV_TAGS = ["webdev", "javascript", "programming", "beginners", "python", "react", "ai", "tutorial", "devops", "opensource", "career", "productivity", "css", "node", "typescript", "java", "aws", "linux", "security", "rust", "go", "docker", "database", "testing", "machinelearning", "discuss", "showdev", "cloud"];          // DEV: vietoje kalbos – temos (žymos)
+  function parentKey(l) { var i = l.indexOf(":"), p = i < 0 ? "" : l.slice(0, i); return (p === "arxiv" || p === "europepmc" || p === "devto") && l.slice(i + 1) !== "en" ? p + ":en" : null; }
+  function monthList(proj) {
+    var d = new Date(), day = d.toISOString().slice(0, 10), c = MCACHE[proj];
+    if (c && c.day === day) return c.list;
+    var list = [[proj + ":en", "Visi mėnesiai", "Visi mėnesiai", "ltr"]], i, y, m, code, name, two = function (n) { return ("0" + n).slice(-2); };
+    var add = function (code, y, m) { name = y + " m. " + LT_MONTH[m - 1]; list.push([proj + ":" + code, name, name, "ltr"]); };
+    if (proj === "arxiv") {          // HTML versijos yra nuo 2023 m. gruodžio
+      for (i = d.getFullYear() * 12 + d.getMonth(); i >= 2023 * 12 + 11; i--) {
+        y = Math.floor(i / 12); m = i % 12 + 1; code = two(y % 100) + two(m); add(code, y, m); EXT_N["arxiv:" + code] = y >= 2025 ? 30000 : 26000;
+      }
+    } else {          // Europe PMC: iki prieš 45 dienų (naujesni dar neįkelti)
+      var e = new Date(Date.now() - 45 * 86400000);
+      for (i = e.getFullYear() * 12 + e.getMonth(); i >= 2012 * 12; i--) { y = Math.floor(i / 12); m = i % 12 + 1; add(y + "-" + two(m), y, m); }
+    }
+    MCACHE[proj] = { day: day, list: list };
+    return list;
+  }
   if (!S.fandoms) S.fandoms = {};       // aplankytos ir pridėtos Fandom wiki: { raktas: { name, lang, dir } }
   function project(id) { return PROJECTS.filter(function (p) { return p.id === id; })[0] || PROJECTS[0]; }
   function projOf(key) { var i = key.indexOf(":"); return i < 0 ? "wikipedia" : key.slice(0, i); }
@@ -1659,6 +1683,7 @@
     var p = projOf(key);
     if (p === "fandom") return (S.fandoms[key] || {}).lang || FANDOM_LANG[key] || "en";
     if (p === "stackexchange") return SE_LANG[key] || "en";
+    if (p === "arxiv" || p === "europepmc" || p === "devto") return "en";          // kodas čia – mėnuo ar tema, o ne kalba
     return codeOf(key);
   }      // tikra teksto kalba (žodžiams ir raidėms skaidyti)
 
@@ -2335,8 +2360,8 @@
      Wikimedia projektų dydis žinomas tik gavus visų svetainių lentelę (kitaip 0); Fandom – tik jau aplankytų wiki. */
   function totals(p) {
     var gone = 0, all = 0; p = p || projOf(S.lang);
-    Object.keys(S.gone).forEach(function (l) { if (projOf(l) === p) gone += Object.keys(S.gone[l]).length; });
-    if (S.countsTs || project(p).own) langList(p).forEach(function (l) { all += cnt(l[0]); });
+    Object.keys(S.gone).forEach(function (l) { if (projOf(l) === p && !parentKey(l)) gone += Object.keys(S.gone[l]).length; });       // mėnesiai jau įskaityti „Visuose mėnesiuose“
+    if (S.countsTs || project(p).own) langList(p).forEach(function (l) { if (!parentKey(l[0])) all += cnt(l[0]); });
     return { gone: gone, all: all, share: all ? Math.min(1, gone / all) : 0 };
   }
   function bigNum(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mln." : n.toLocaleString("lt-LT"); }
@@ -2563,6 +2588,36 @@
   }
   /* Europe PMC: atvirosios prieigos straipsnių pilnas tekstas JATS XML formatu paverčiamas paprastu HTML (be literatūros sąrašo) */
   var EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest";
+  function epmcRange(a, b) { return "FIRST_PDATE:[" + a + " TO " + b + "] AND OPEN_ACCESS:y AND HAS_FT:y"; }
+  function epmcSearch(q, size, page) { return getJson(EPMC + "/search?format=json&resultType=lite&pageSize=" + size + (page ? "&page=" + page : "") + "&query=" + encodeURIComponent(q)); }
+  /* tikslus mėnesio straipsnių skaičius (hitCount): naujų mėnesių – kas parą, senų – kas 30 parų */
+  function epmcNeeds(key) {
+    var mc = codeOf(key), ex = S.exact[key], age = (Date.now() - Date.UTC(+mc.slice(0, 4), +mc.slice(5) - 1, 1)) / 86400000;
+    return !ex || Date.now() - ex.ts >= (age < 120 ? 1 : 30) * 86400000;
+  }
+  function epmcMonthCount(key) {
+    if (!epmcNeeds(key)) return Promise.resolve();
+    var mc = codeOf(key), end = mc + "-" + ("0" + new Date(Date.UTC(+mc.slice(0, 4), +mc.slice(5), 0)).getUTCDate()).slice(-2);
+    return epmcSearch(epmcRange(mc + "-01", end), 1).then(function (j) {
+      if (j.hitCount == null) return;
+      S.exact[key] = { n: j.hitCount, art: 0, ts: Date.now() }; save(); langSig = "";
+      if (key === S.lang) showStats();
+    }).catch(function () {});
+  }
+  var epmcBusy = false;
+  /* atvėrus Europe PMC mėnesių sąrašą, fone po vieną (kas 0,4 s) paimami mėnesių skaičiai, kad būtų matyti „liko“ ir užbaigti mėnesiai */
+  function epmcCountAll() {
+    if (epmcBusy) return;
+    var todo = monthList("europepmc").map(function (x) { return x[0]; }).filter(function (k) { return k !== "europepmc:en" && epmcNeeds(k); });
+    epmcBusy = true;
+    var done = 0;
+    (function next() {
+      if ($("langPanel").hidden || projOf(S.lang) !== "europepmc") { epmcBusy = false; return; }
+      var k = todo.shift();
+      if (!k) { epmcBusy = false; buildLangs(); return; }
+      epmcMonthCount(k).then(function () { if (++done % 8 === 0) buildLangs(); setTimeout(next, 400); });          // sąrašas perpiešiamas kas 8 mėnesius
+    })();
+  }
   /* Steam: duomenys per savą Cloudflare tarpinį serverį (steam-worker.js), nes Steam CORS neleidžia */
   var STEAM_PROXY = "https://wikitrintukas-steam.nerijus-kesylis.workers.dev";
   function steamUrl(path) {
@@ -2706,9 +2761,20 @@
       return getJson(apiUrl(key) + "&action=app&subcmd=search&num=200&q=" + encodeURIComponent(WH_WORDS[Math.floor(Math.random() * WH_WORDS.length)]))
         .then(function (j) { return shuffle(((j.app || {}).articles || []).map(function (a) { return a.title; })).slice(0, 20); });
     if (p === "europepmc") {          // Europe PMC: atsitiktinė publikavimo diena nuo 2012 m. – iki 20 jos atvirosios prieigos straipsnių
+      var mc = codeOf(key), isMonth = /^\d{4}-\d{2}$/.test(mc);
       var tryDay = function (n) {
         var from = Date.UTC(2012, 0, 1), to = Date.now() - 45 * 86400000, dt = new Date(from + Math.random() * (to - from)), day = dt.toISOString().slice(0, 10);
-        return getJson(EPMC + "/search?format=json&resultType=lite&pageSize=100&query=" + encodeURIComponent("FIRST_PDATE:[" + day + " TO " + day + "] AND OPEN_ACCESS:y AND HAS_FT:y")).then(function (j) {
+        if (isMonth) {          // pasirinktas mėnuo: atsitiktinė jo diena, o joje – atsitiktinis 100 straipsnių puslapis (kad pasiekiami būtų visi)
+          var days = new Date(Date.UTC(+mc.slice(0, 4), +mc.slice(5), 0)).getUTCDate();
+          day = mc + "-" + ("0" + (1 + Math.floor(Math.random() * days))).slice(-2);
+          if (day > new Date(to).toISOString().slice(0, 10)) day = mc + "-01";
+        }
+        var q = epmcRange(day, day);
+        return epmcSearch(q, isMonth ? 1 : 100).then(function (j) {
+          var hit = j.hitCount || 0;
+          if (isMonth && hit > 0) return epmcSearch(q, 100, 1 + Math.floor(Math.random() * Math.ceil(hit / 100)));
+          return j;
+        }).then(function (j) {
           var ids = ((j.resultList || {}).result || []).map(function (r) { return r.pmcid; }).filter(Boolean);
           if (!ids.length && n < 4) return tryDay(n + 1);
           return shuffle(ids).slice(0, 20);
@@ -2727,9 +2793,13 @@
     }
     if (p === "arxiv") {          // arXiv: atsitiktiniai numeriai nuo 2312 (nuo tada yra HTML versijos); neegzistuojantys ar be HTML praleidžiami
       var d = new Date(), last = (d.getFullYear() % 100) * 12 + d.getMonth() + 1, first = 23 * 12 + 12, a2 = [], pad = function (n, w) { return ("00000" + n).slice(-w); };
+      var fx = /^\d{4}$/.test(codeOf(key)) ? codeOf(key) : null;          // pasirinktas mėnuo (pvz. 2503) arba visi
       for (var k = 0; k < 20; k++) {
-        var mi = first + Math.floor(Math.random() * (last - first + 1)), yy = Math.floor((mi - 1) / 12), mm = mi - yy * 12;
-        a2.push(pad(yy, 2) + pad(mm, 2) + "." + pad(1 + Math.floor(Math.random() * (yy >= 25 ? 30000 : 26000)), 5));
+        var mi = first + Math.floor(Math.random() * (last - first + 1)), yy = Math.floor((mi - 1) / 12), mm = mi - yy * 12, cap;
+        if (fx) { yy = +fx.slice(0, 2); mm = +fx.slice(2); }
+        cap = yy >= 25 ? 30000 : 26000;
+        if (fx && yy === d.getFullYear() % 100 && mm === d.getMonth() + 1) cap = Math.max(500, Math.floor(cap * d.getDate() / 31));          // einamasis mėnuo dar neišaugęs
+        a2.push(pad(yy, 2) + pad(mm, 2) + "." + pad(1 + Math.floor(Math.random() * cap), 5));
       }
       return Promise.resolve(a2);
     }
@@ -2742,6 +2812,14 @@
         while ((m = re.exec(j.results_html || ""))) ids.push(m[1]);
         return shuffle(ids).slice(0, 20);
       });
+    }
+    if (p === "devto" && codeOf(key) !== "en") {          // DEV tema (žyma): atsitiktinis tos žymos sąrašo puslapis (po 30; API leidžia iki 1000 puslapių), jo numeriai
+      var tagUrl = function (pg) { return "https://dev.to/api/articles?tag=" + encodeURIComponent(codeOf(key)) + "&per_page=30&page=" + pg; };
+      var idsOf = function (j) { return (Array.isArray(j) ? j : []).map(function (a) { return String(a.id); }); };
+      return getJson(tagUrl(1 + Math.floor(Math.random() * 400))).then(function (j) {
+        var ids = idsOf(j);
+        return ids.length ? ids : getJson(tagUrl(1 + Math.floor(Math.random() * 20))).then(idsOf);          // maža tema: tokio gilaus puslapio nėra
+      }).then(function (ids) { return shuffle(ids).slice(0, 20); });
     }
     if (p === "devto") {          // DEV: atsitiktiniai numeriai iki naujausio straipsnio (maždaug pusė jų – ištrinti ar juodraščiai, tada imamas kitas)
       var max = S.devMax && Date.now() - S.devMax.ts < 86400000 ? Promise.resolve(S.devMax.id)
@@ -3005,6 +3083,7 @@
       }).catch(function () {});
       return;
     }
+    if (projOf(l) === "europepmc" && parentKey(l)) { epmcMonthCount(l); return; }
     if (!isMW(projOf(l))) return;
     var fandom = projOf(l) === "fandom";
     api({ action: "query", meta: "siteinfo", siprop: fandom ? "statistics|general" : "statistics" }).then(function (j) {
@@ -3038,10 +3117,9 @@
     if (proj === "wikihow") return [["wikihow:en", "English", "anglų", "ltr"]];
     if (proj === "steam") return [["steam:en", "Steam", "Steam", "ltr"]];
     if (proj === "pcgamingwiki") return [["pcgamingwiki:en", "PCGamingWiki", "PCGamingWiki", "ltr"]];
-    if (proj === "devto") return [["devto:en", "DEV Community", "DEV Community", "ltr"]];
-    if (proj === "arxiv") return [["arxiv:en", "arXiv", "arXiv", "ltr"]];
+    if (proj === "devto") return [["devto:en", "Visos temos", "Visos temos", "ltr"]].concat(DEV_TAGS.map(function (t) { return ["devto:" + t, "#" + t, "#" + t, "ltr"]; }));
+    if (proj === "arxiv" || proj === "europepmc") return monthList(proj);
     if (proj === "standardebooks") return [["standardebooks:en", "Standard Ebooks", "Standard Ebooks", "ltr"]];
-    if (proj === "europepmc") return [["europepmc:en", "Europe PMC", "Europe PMC", "ltr"]];
     if (proj === "stackexchange") return SE.map(function (x) { return ["stackexchange:" + x[0], x[1], x[1], "ltr"]; });
     var base = S.langs && S.langs.list && S.langs.list.length ? S.langs.list : LANGS_FALLBACK;
     return base.map(function (l) { var c = (l[4] || { wikipedia: l[0] })[proj]; return c ? [keyOf(proj, c), l[1], l[2], l[3]] : null; }).filter(Boolean);       // senas sąrašas (be l[4]) – tik Vikipedijos
@@ -3068,12 +3146,12 @@
   var langSig = "";
   var EXT_NOTE = {
     wikihow: "wikiHow – tik anglų kalba: kitų kalbų wikiHow neleidžia gauti atsitiktinių straipsnių. Straipsnių skaičius apytikslis (pagal svetainės žemėlapį).",
-    europepmc: "Europe PMC – medicinos ir biologijos straipsniai, kurių pilnas tekstas laisvai prieinamas (PubMed Central). Rodomas tekstas, lentelės ir paveikslai. Straipsnių skaičius apytikslis.",
+    europepmc: "Europe PMC – medicinos ir biologijos straipsniai, kurių pilnas tekstas laisvai prieinamas (PubMed Central). Rodomas tekstas, lentelės ir paveikslai. Pasirink mėnesį (pagal publikavimo datą) arba „Visi mėnesiai“. Mėnesio straipsnių skaičius tikslus (sąraše jie skaičiuojami po vieną fone); „Visų mėnesių“ – apytikslis.",
     standardebooks: "Standard Ebooks – tvarkingai paruoštos klasikinės knygos angliškai (apie 1 600). Kiekvienas knygos skyrius – atskiras straipsnis. Skyrių skaičius apytikslis.",
     steam: "Steam – parduotuvės žaidimų aprašymai angliškai: pagrindinė informacija, aprašymas, ekrano nuotraukos ir sistemos reikalavimai. Duomenys gaunami per žaidimo tarpinį serverį (Cloudflare). Suaugusiesiems skirti žaidimai praleidžiami.",
     pcgamingwiki: "PCGamingWiki – kompiuterinių žaidimų puslapiai angliškai (taip pat ir Steam žaidimų): aprašymai, sistemos reikalavimai, nustatymai ir pataisymai.",
-    arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Formulės rodomos LaTeX tekstu. Straipsnių skaičius apytikslis.",
-    devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Straipsnių skaičius apytikslis.",
+    arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Pasirink mėnesį (pagal straipsnio numerį, pvz. 2503 – 2025 m. kovas) arba „Visi mėnesiai“. Straipsnių skaičius apytikslis: tikslaus sąrašo arXiv neduoda, o dalis numerių HTML versijos neturi.",
+    devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Galima rinktis temą (žymą) arba „Visos temos“. Temoje imami jos sąrašo straipsniai (naujesni ir populiaresni, ne visas archyvas), jų skaičius nežinomas. „Visų temų“ skaičius apytikslis.",
     stackexchange: "Kiekvienas klausimas su visais atsakymais – vienas straipsnis. Stack Exchange iš vieno interneto adreso leidžia apie 10 000 užklausų per parą (vienos užklausos užtenka 20 atsitiktinių klausimų)."
   };
   function langName(l) { var local = l[2].charAt(0).toUpperCase() + l[2].slice(1); return local + (l[1].toLowerCase() !== l[2].toLowerCase() ? " – " + l[1] : ""); }
@@ -3116,6 +3194,8 @@
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
     var box = $("langList"), top = box.scrollTop; box.textContent = "";
     var byName = function (a, b) { return a[2].localeCompare(b[2], "lt"); };
+    if (proj === "devto") byName = function (a, b) { return a[0] === "devto:en" ? -1 : b[0] === "devto:en" ? 1 : a[2].localeCompare(b[2]); };          // „Visos temos“ pirmos, toliau abėcėlės tvarka
+    if (proj === "arxiv" || proj === "europepmc") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : b[0].localeCompare(a[0]); };          // „Visi mėnesiai“ pirmi, toliau naujausi viršuje
     if (sort !== "name") byName = (function (name) {       // pagal straipsnių skaičių; nežinomas skaičius – visada gale
       return function (a, b) { var x = cnt(a[0]), y = cnt(b[0]); if (!x !== !y) return x ? -1 : 1; return (sort === "desc" ? y - x : x - y) || name(a, b); };
     })(byName);
@@ -3302,7 +3382,7 @@
   function openLangs(open) {
     $("langPanel").hidden = !open; $("lang").setAttribute("aria-expanded", open);
     if (!open) return;
-    $("langFind").value = ""; langSig = ""; buildLangs(); $("langList").scrollTop = 0; if (window.matchMedia && matchMedia("(pointer: fine)").matches) $("langFind").focus(); fetchCounts();       // telefone klaviatūra neiššoka savaime – tik paspaudus paieškos laukelį
+    $("langFind").value = ""; langSig = ""; buildLangs(); $("langList").scrollTop = 0; if (window.matchMedia && matchMedia("(pointer: fine)").matches) $("langFind").focus(); fetchCounts(); if (projOf(S.lang) === "europepmc") epmcCountAll();       // telefone klaviatūra neiššoka savaime – tik paspaudus paieškos laukelį
   }
   function chooseLang(v) {
     openLangs(false);
@@ -3359,7 +3439,7 @@
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
       row.type = "button"; row.className = "prow" + (x.id === p.id && !everything ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
-      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "steam" || x.id === "pcgamingwiki" || x.id === "devto" || x.id === "arxiv" || x.id === "standardebooks" || x.id === "europepmc") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
+      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "arxiv" || x.id === "europepmc") ? (sites - 1) + " mėn." : x.id === "devto" ? (sites - 1) + " temų" : (x.id === "steam" || x.id === "pcgamingwiki" || x.id === "standardebooks") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
       el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
         (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
