@@ -298,6 +298,8 @@
   @media (hover: none) { #article { cursor:pointer; } }      /* be šito „iPhone“ neperduoda bakstelėjimo tuščioje vietoje */
   #more { display:none; }
   .wmath { font-family:"Cambria Math", "STIX Two Math", Georgia, serif; font-style:italic; }
+  .wmath .katex-display, .math-container .katex-display { margin:.4em 0; }
+  .wmath .katex, .math-container .katex { font-style:normal; }
   #startBtn { display:none; }
   .endlist { margin-top:12px; text-align:left; max-width:420px; margin-left:auto; margin-right:auto; }
   .endlist h6 { margin:0 0 4px; font-size:12px; color:var(--mute); font-weight:600; }
@@ -372,7 +374,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v103 · atnaujinta 2026-12-04 09:40</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v104 · atnaujinta 2026-12-04 10:09</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1730,6 +1732,65 @@
   }
   /* nuotraukos be width ir height dydis (taigi ir gyvybės) žinomas tik ją įkėlus, todėl prieš skaičiuojant gyvybes palaukiama, bet ne ilgiau kaip IMG_WAIT */
   var IMG_WAIT = 8000;
+  /* Formulės: arXiv, Europe PMC ir Stack Exchange pateikia LaTeX (span.wmath[data-tex] arba span.math-container su $…$). KaTeX (įkeliamas tik prireikus)
+     paverčia jas tikromis formulėmis; kiekvienas simbolis tampa atskiru žodžiu ir trinamas atskirai. Neįsikėlus KaTeX lieka LaTeX tekstas. */
+  var KATEX = "https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/", katexP = null;
+  function loadKatex() {
+    if (window.katex) return Promise.resolve(true);
+    if (!katexP) katexP = new Promise(function (ok) {
+      var l = document.createElement("link"); l.rel = "stylesheet"; l.href = KATEX + "katex.min.css"; document.head.appendChild(l);
+      var s = document.createElement("script"); s.src = KATEX + "katex.min.js";
+      s.onload = function () { ok(!!window.katex); }; s.onerror = function () { katexP = null; ok(false); };
+      document.head.appendChild(s);
+    });
+    return Promise.race([katexP, new Promise(function (ok) { setTimeout(function () { ok(false); }, 6000); })]);
+  }
+  /* Stack Exchange atsakymuose formulės kartais paliktos paprastu tekstu $…$ / $$…$$ (ne span.math-container): tik matematinėse svetainėse jos paverčiamos žymomis */
+  var MATHY = /^(math|mathoverflow\.net|physics|stats|chemistry|cs|cstheory|quant|crypto|datascience|ai|economics|electronics|engineering|dsp|astronomy|matheducators|mathematica|scicomp|quantumcomputing|biology)$/;
+  function markDollars() {
+    if (projOf(S.lang) !== "stackexchange" || !MATHY.test(codeOf(S.lang))) return;
+    var re = /\$\$([\s\S]+?)\$\$|\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, todo = [];
+    var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
+    for (var n; (n = walk.nextNode());) {
+      if (n.nodeValue.indexOf("$") < 0 || n.parentElement.closest("code,pre,.math-container,.wmath,script,style")) continue;
+      todo.push(n);
+    }
+    todo.forEach(function (n) {
+      var txt = n.nodeValue, last = 0, m, frag = document.createDocumentFragment(), any = false;
+      re.lastIndex = 0;
+      while ((m = re.exec(txt))) {
+        any = true;
+        if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+        var sp = document.createElement("span"); sp.className = "wmath"; sp.textContent = m[0];
+        sp.setAttribute("data-tex", (m[1] != null ? m[1] : m[2]).trim()); if (m[1] != null) sp.setAttribute("data-display", "1");
+        frag.appendChild(sp); last = m.index + m[0].length;
+      }
+      if (!any) return;
+      if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    });
+  }
+  function mathify() {
+    markDollars();
+    var nodes = [].slice.call(body.querySelectorAll(".wmath[data-tex], .math-container"));
+    if (!nodes.length) return Promise.resolve();
+    return loadKatex().then(function (ok) {
+      if (!ok) return;
+      nodes.forEach(function (n) {
+        var tex = n.getAttribute("data-tex"), disp = n.getAttribute("data-display") === "1", m;
+        if (tex == null) {
+          tex = n.textContent.trim();
+          if ((m = /^\$\$([\s\S]*)\$\$$/.exec(tex))) { disp = true; tex = m[1]; } else if ((m = /^\$([\s\S]*)\$$/.exec(tex))) tex = m[1]; else return;
+        }
+        try {
+          var h = document.createElement("span");
+          katex.render(tex, h, { displayMode: disp, throwOnError: true, output: "html", maxExpand: 200, strict: false, macros: { "\\mbox": "\\text{#1}", "\\bold": "\\mathbf{#1}", "\\Bbb": "\\mathbb{#1}" } });
+          n.textContent = ""; n.appendChild(h);
+        } catch (e) { /* lieka LaTeX tekstas */ }
+      });
+      return document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : null;
+    });
+  }
   function imagesSized() {
     var waiting = [].filter.call(body.querySelectorAll("img"), function (img) { return !(img.getAttribute("width") && img.getAttribute("height")); }).map(function (img) {
       img.removeAttribute("loading");          // „lazy“ paveikslėlis būtų įkeltas tik priartėjus
@@ -2426,7 +2487,9 @@
     if (h) h.remove();
     art.querySelectorAll(".ltx_bibliography, nav, header, footer, button, .ltx_pagination, .ltx_page_navbar, .ltx_dates, .ltx_role_email, .package-alerts").forEach(function (n) { n.remove(); });
     art.querySelectorAll("math").forEach(function (m) {
-      var sp = doc.createElement("span"); sp.className = "wmath"; sp.textContent = (m.getAttribute("alttext") || m.textContent).replace(/\s+/g, " ").trim(); m.replaceWith(sp);
+      var sp = doc.createElement("span"); sp.className = "wmath"; sp.textContent = (m.getAttribute("alttext") || m.textContent).replace(/\s+/g, " ").trim();
+      if (m.getAttribute("alttext")) { sp.setAttribute("data-tex", m.getAttribute("alttext")); if (m.getAttribute("display") === "block") sp.setAttribute("data-display", "1"); }
+      m.replaceWith(sp);
     });
     art.querySelectorAll("img").forEach(function (img) {
       var s = img.getAttribute("src") || "";
@@ -2548,7 +2611,9 @@
           case "list": e = el(/bullet|simple/.test(c.getAttribute("list-type") || "") ? "ul" : "ol"); conv(c, e, d); into.appendChild(e); break;
           case "list-item": e = el("li"); conv(c, e, d); into.appendChild(e); break;
           case "disp-formula": case "inline-formula": {
-            var tex = c.querySelector("tex-math"); e = el("span", "wmath"); e.textContent = clean1((tex || c).textContent); into.appendChild(e); break;
+            var tex = c.querySelector("tex-math"); e = el("span", "wmath"); e.textContent = clean1((tex || c).textContent);
+            if (tex) { e.setAttribute("data-tex", tex.textContent.trim()); if (c.localName === "disp-formula") e.setAttribute("data-display", "1"); }
+            into.appendChild(e); break;
           }
           default: conv(c, into, d);          // xref, ext-link ir kiti: lieka tik tekstas
         }
@@ -2704,7 +2769,7 @@
       $("title").textContent = page.name;
       body.innerHTML = "";
       while (html.firstChild) body.appendChild(document.adoptNode(html.firstChild));
-      return imagesSized().then(function () {
+      return mathify().then(imagesSized).then(function () {
         if (my !== seq) return;
         current = { title: t, name: page.name, url: page.url, done: false };
         (S.last || (S.last = {}))[S.lang] = t;          // šis straipsnis atsidarys ir perkrovus puslapį
