@@ -377,7 +377,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v112 · atnaujinta 2026-12-04 15:18</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v113 · atnaujinta 2026-12-04 15:21</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -455,7 +455,6 @@
         </div>
         <div id="ghButtons"></div>
       </div>
-      <div class="sub" id="qnote"></div>
       <div class="sub totline" id="verSet"></div>
     </div>
   </div>
@@ -806,23 +805,11 @@
     if (Math.abs((S.boost || 0) - (L.b0 + L.be - L.bu)) > 1e-6 * Math.max(1, L.b0 + L.be) + 0.05) bad.push(5);
     return bad;
   }
-  delete S.led; delete S.k; delete S.tamper;
-  var qb = qc();
-  if (qb.length) {
-    S.qt = (S.qt || []).concat([{ t: Date.now(), what: qb }]).slice(-5);
-    S.q = qn();
-  }
-  function qs() {
-    var n = (S.qt || []).length, last = n ? S.qt[n - 1] : null;
-    var txt = n ? "⚠ Progreso patikra: pakeitimų ne žaidime aptikta " + n + " k. (paskutinį kartą " + new Date(last.t).toLocaleString("lt-LT") + ")." : "🛡 Progreso patikra: pakeitimų ne žaidime nerasta.";
-    if ($("qnote").textContent !== txt) $("qnote").textContent = txt;
-  }
-  qs();
-  if (qb.length) {
+  if (qc().length) { S.qt = [Date.now()]; S.q = qn(); }
+  if (S.qt) {
     var tb = document.createElement("div");
-    tb.style.cssText = "position:fixed;left:8px;right:8px;bottom:60px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;cursor:pointer";
-    tb.textContent = "⚠ Aptiktas progreso pakeitimas ne žaidime. Tai užfiksuota nustatymuose. (Bakstelėkite, kad paslėptumėte.)";
-    tb.onclick = function () { tb.style.display = "none"; };
+    tb.style.cssText = "position:fixed;left:8px;right:8px;bottom:60px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;pointer-events:none";
+    tb.textContent = "⚠ Aptiktas save failo redagavimas";
     document.body.appendChild(tb);
   }
   function fmt(n) {
