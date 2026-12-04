@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v101 · atnaujinta 2026-12-04 09:29</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v102 · atnaujinta 2026-12-04 09:36</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2392,12 +2392,13 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
   /* Stack Exchange: be rakto ~300 užklausų per parą; atsakymai ateina kartu su klausimu, todėl vienas atsitiktinių sąrašas duoda 20 pilnų straipsnių */
   var seCache = {};
-  var seNext = 0;       // ne anksčiau už šį laiką siunčiama kita užklausa (Stack Exchange „backoff“ ir bent 0,5 s pauzė)
+  var SE_KEY = "rl_qibDjfZYsCKpEdrpSNssJAsRf";       // viešas programos raktas (ne paslaptis): limitas 10 000 užklausų per parą vietoj 300
+  var seNext = 0;      // ne anksčiau už šį laiką siunčiama kita užklausa (Stack Exchange „backoff“ ir bent 0,5 s pauzė)
   function seGet(key, path) {
     var wait = Math.max(0, seNext - Date.now());
     seNext = Math.max(seNext, Date.now()) + 500;
     return new Promise(function (ok) { setTimeout(ok, wait); }).then(function () {
-      return fetch("https://api.stackexchange.com/2.3" + path + (path.indexOf("?") < 0 ? "?" : "&") + "site=" + encodeURIComponent(codeOf(key)) + "&filter=" + encodeURIComponent(SE_FILTER));
+      return fetch("https://api.stackexchange.com/2.3" + path + (path.indexOf("?") < 0 ? "?" : "&") + "site=" + encodeURIComponent(codeOf(key)) + "&filter=" + encodeURIComponent(SE_FILTER) + "&key=" + SE_KEY);
     }).then(function (r) { return r.json(); }).then(function (j) {
         if (j.backoff) seNext = Math.max(seNext, Date.now() + j.backoff * 1000 + 500);
         if (j.error_id) { var e = new Error(j.error_message || j.error_name); if (j.error_id === 502 || j.error_name === "throttle_violation") e.quota = true; throw e; }
@@ -2736,7 +2737,7 @@
       return;
     }
     if (quota) {
-      body.innerHTML = '<div class="msg">Stack Exchange šiandien daugiau užklausų iš šio interneto adreso nebeleidžia (apie 300 per parą).<br>Pabandyk rytoj arba pasirink kitą šaltinį viršuje.<br><br><button class="primary" id="retry">Bandyti dar kartą</button></div>';
+      body.innerHTML = '<div class="msg">Stack Exchange šiandien daugiau užklausų iš šio interneto adreso nebeleidžia (apie 10 000 per parą).<br>Pabandyk rytoj arba pasirink kitą šaltinį viršuje.<br><br><button class="primary" id="retry">Bandyti dar kartą</button></div>';
       $("retry").onclick = again;
       return;
     }
@@ -2919,7 +2920,7 @@
     if (projOf(l) === "stackexchange") {          // tikslus klausimų skaičius – ne dažniau kaip kartą per parą (dėl užklausų ribos)
       var at = (S.seTs || (S.seTs = {}))[l];
       if (at && Date.now() - at < 86400000) return;
-      fetch("https://api.stackexchange.com/2.3/info?site=" + encodeURIComponent(codeOf(l))).then(function (r) { return r.json(); }).then(function (j) {
+      fetch("https://api.stackexchange.com/2.3/info?site=" + encodeURIComponent(codeOf(l)) + "&key=" + SE_KEY).then(function (r) { return r.json(); }).then(function (j) {
         var n = j.items && j.items[0] && j.items[0].total_questions;
         if (n) { S.counts[l] = n; S.seTs[l] = Date.now(); save(); showStats(); }
       }).catch(function () {});
@@ -2994,7 +2995,7 @@
     pcgamingwiki: "PCGamingWiki – kompiuterinių žaidimų puslapiai angliškai (taip pat ir Steam žaidimų): aprašymai, sistemos reikalavimai, nustatymai ir pataisymai.",
     arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Formulės rodomos LaTeX tekstu. Straipsnių skaičius apytikslis.",
     devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Straipsnių skaičius apytikslis.",
-    stackexchange: "Kiekvienas klausimas su visais atsakymais – vienas straipsnis. Stack Exchange iš vieno interneto adreso leidžia apie 300 užklausų per parą (vienos užklausos užtenka 20 atsitiktinių klausimų)."
+    stackexchange: "Kiekvienas klausimas su visais atsakymais – vienas straipsnis. Stack Exchange iš vieno interneto adreso leidžia apie 10 000 užklausų per parą (vienos užklausos užtenka 20 atsitiktinių klausimų)."
   };
   function langName(l) { var local = l[2].charAt(0).toUpperCase() + l[2].slice(1); return local + (l[1].toLowerCase() !== l[2].toLowerCase() ? " – " + l[1] : ""); }
   function played(code) { return Object.keys(S.gone[code] || {}).length; }
