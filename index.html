@@ -377,7 +377,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v111 · atnaujinta 2026-12-04 15:13</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v112 · atnaujinta 2026-12-04 15:18</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -455,7 +455,7 @@
         </div>
         <div id="ghButtons"></div>
       </div>
-      <div class="sub" id="ledgerNote"></div>
+      <div class="sub" id="qnote"></div>
       <div class="sub totline" id="verSet"></div>
     </div>
   </div>
@@ -524,7 +524,7 @@
   function save() {
     if (frozen) return; snapshot();
     try {
-      if (S.led) S.k = ledgerHash();          // kontrolinė suma: pakeitus progresą ne žaidime ji nebesutaps
+      if (S.q) S.qk = qh();
       var str = JSON.stringify(S);
       localStorage.setItem(KEY, str);
       var kb = Math.round(str.length * 2 / 1024);
@@ -589,7 +589,7 @@
     Object.keys(d.chars).forEach(function (c) { T.chars[c] = (T.chars[c] || 0) - d.chars[c]; if (T.chars[c] <= 0) delete T.chars[c]; });
     charSum = Object.keys(T.chars).reduce(function (s, c) { return s + T.chars[c]; }, 0);
     ["words", "images", "px", "lines", "linePx", "boxes", "boxPx"].forEach(function (k) { T[k] = Math.max(0, (T[k] || 0) - d[k]); });
-    var t0 = S.total; S.total = Math.max(0, S.total - g); S.money -= g; if (S.led) S.led.o += t0 - g - S.total;          // taškai gali nukristi ir žemiau nulio (skola, kol vėl uždirbama)
+    var t0 = S.total; S.total = Math.max(0, S.total - g); S.money -= g; if (S.q) S.q.o += t0 - g - S.total;          // taškai gali nukristi ir žemiau nulio (skola, kol vėl uždirbama)
     var key = norm(current.title), name = current.name || current.title;
     delete started()[key];
     if (S.last && S.last[S.lang] && norm(S.last[S.lang]) === key) delete S.last[S.lang];
@@ -785,46 +785,43 @@
   if (!S.up) S.up = {};
   if (!lv("worker")) S.up.worker = 1;                     // pirmas trintukas – nemokamai (žaidimo pradžioje)
 
-  /* ---------- progreso patikra: ar skaičiai pakeisti ne žaidime ----------
-     Žaidimas veda atskirą žurnalą S.led (išleista trintukams, gautos premijos, nupirktų lygių ir sunaikintų straipsnių skaičius, ×2 laiko gavimas ir sunaudojimas)
-     bei kontrolinę sumą S.k. Atidarant tikrinama, ar sutampa: pinigai = ištrinta − išleista + premijos + pradinis skirtumas; lygis = pradinis + nupirkta;
-     straipsnių = pradinis + sunaikinta; ×2 laikas = pradinis + gauta − sunaudota; kontrolinė suma. Nesutapus – įspėjimas ir įrašas S.tamper (progresas neatimamas). */
-  var LED_SALT = "wt·kn7q2·ledger";
-  function cyrb53(str) {
+  var QS = "wt·kn7q2";
+  function hx(str) {
     var h1 = 0xdeadbeef, h2 = 0x41c6ce57, i, ch;
     for (i = 0; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
     h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
-  function upSum() { var s = 0; for (var k in S.up) s += S.up[k] || 0; return s; }
-  function ledgerNew() { return { sp: 0, pr: 0, o: S.money - S.total, u0: upSum(), nb: 0, d0: S.destroyed, nf: 0, b0: S.boost || 0, be: 0, bu: 0 }; }
-  function ledgerHash() { return cyrb53([S.total, S.money, S.destroyed, S.boost || 0, upSum(), JSON.stringify(S.led), LED_SALT].join("|")); }
-  function ledgerCheck() {
-    if (!S.led || typeof S.led !== "object") { S.led = ledgerNew(); return []; }          // senas progresas (be žurnalo): tikrinama nuo šiol
-    var L = S.led, bad = [], tol = 1 + 1e-9 * Math.max(Math.abs(S.money), Math.abs(S.total));
-    if (S.k !== ledgerHash()) bad.push("kontrolinė suma");
-    if (Math.abs(S.money - (S.total - L.sp + L.pr + L.o)) > tol) bad.push("taškai arba ištrinta");
-    if (upSum() !== L.u0 + L.nb) bad.push("trintuko lygis");
-    if (S.destroyed !== L.d0 + L.nf) bad.push("sunaikintų straipsnių skaičius");
-    if (Math.abs((S.boost || 0) - (L.b0 + L.be - L.bu)) > 1e-6 * Math.max(1, L.b0 + L.be) + 0.05) bad.push("×2 laikas");
+  function us() { var s = 0; for (var k in S.up) s += S.up[k] || 0; return s; }
+  function qn() { return { sp: 0, pr: 0, o: S.money - S.total, u0: us(), nb: 0, d0: S.destroyed, nf: 0, b0: S.boost || 0, be: 0, bu: 0 }; }
+  function qh() { return hx([S.total, S.money, S.destroyed, S.boost || 0, us(), JSON.stringify(S.q), QS].join("|")); }
+  function qc() {
+    if (!S.q || typeof S.q !== "object") { S.q = qn(); return []; }
+    var L = S.q, bad = [], tol = 1 + 1e-9 * Math.max(Math.abs(S.money), Math.abs(S.total));
+    if (S.qk !== qh()) bad.push(1);
+    if (Math.abs(S.money - (S.total - L.sp + L.pr + L.o)) > tol) bad.push(2);
+    if (us() !== L.u0 + L.nb) bad.push(3);
+    if (S.destroyed !== L.d0 + L.nf) bad.push(4);
+    if (Math.abs((S.boost || 0) - (L.b0 + L.be - L.bu)) > 1e-6 * Math.max(1, L.b0 + L.be) + 0.05) bad.push(5);
     return bad;
   }
-  var tamperNow = ledgerCheck();
-  if (tamperNow.length) {          // užfiksuojama ir žurnalas pradedamas iš naujo, kad įspėjimas nesikartotų kiekvieną kartą
-    S.tamper = (S.tamper || []).concat([{ t: Date.now(), what: tamperNow }]).slice(-5);
-    S.led = ledgerNew();
+  delete S.led; delete S.k; delete S.tamper;
+  var qb = qc();
+  if (qb.length) {
+    S.qt = (S.qt || []).concat([{ t: Date.now(), what: qb }]).slice(-5);
+    S.q = qn();
   }
-  function showLedger() {
-    var n = (S.tamper || []).length, last = n ? S.tamper[n - 1] : null;
-    var txt = n ? "⚠ Progreso patikra: pakeitimų ne žaidime aptikta " + n + " k. (paskutinį kartą " + new Date(last.t).toLocaleString("lt-LT") + ": " + last.what.join(", ") + ")." : "🛡 Progreso patikra: pakeitimų ne žaidime nerasta.";
-    if ($("ledgerNote").textContent !== txt) $("ledgerNote").textContent = txt;
+  function qs() {
+    var n = (S.qt || []).length, last = n ? S.qt[n - 1] : null;
+    var txt = n ? "⚠ Progreso patikra: pakeitimų ne žaidime aptikta " + n + " k. (paskutinį kartą " + new Date(last.t).toLocaleString("lt-LT") + ")." : "🛡 Progreso patikra: pakeitimų ne žaidime nerasta.";
+    if ($("qnote").textContent !== txt) $("qnote").textContent = txt;
   }
-  showLedger();
-  if (tamperNow.length) {
+  qs();
+  if (qb.length) {
     var tb = document.createElement("div");
     tb.style.cssText = "position:fixed;left:8px;right:8px;bottom:60px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;cursor:pointer";
-    tb.textContent = "⚠ Aptiktas progreso pakeitimas ne žaidime (nesutampa: " + tamperNow.join(", ") + "). Tai užfiksuota nustatymuose. (Bakstelėkite, kad paslėptumėte.)";
+    tb.textContent = "⚠ Aptiktas progreso pakeitimas ne žaidime. Tai užfiksuota nustatymuose. (Bakstelėkite, kad paslėptumėte.)";
     tb.onclick = function () { tb.style.display = "none"; };
     document.body.appendChild(tb);
   }
@@ -2382,11 +2379,11 @@
   function finished() {
     if (!current || current.done) return;
     current.done = true; left = 0;
-    S.destroyed++; if (S.led) S.led.nf++; markGone(current.title); delete started()[norm(current.title)];
+    S.destroyed++; if (S.q) S.q.nf++; markGone(current.title); delete started()[norm(current.title)];
     var r = reward(full), boost = full / BOOST_PER;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos
     S.money += r.lang + r.total + r.count;
     S.boost = (S.boost || 0) + boost;
-    if (S.led) { S.led.pr += r.lang + r.total + r.count; S.led.be += boost; }
+    if (S.q) { S.q.pr += r.lang + r.total + r.count; S.q.be += boost; }
     (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r, boost: boost };       // kad langas liktų ir perkrovus puslapį
     var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
     S.back = null;
@@ -3900,7 +3897,7 @@
       row.querySelector("button").onclick = function () {
         var u = SHOP.filter(function (x) { return x.id === row.dataset.id; })[0], c = cost(u);
         if (S.money < c || (u.max && lv(u.id) >= u.max)) return;
-        S.money -= c; S.up[u.id] = lv(u.id) + 1; if (S.led) { S.led.sp += c; S.led.nb++; } save(); render();
+        S.money -= c; S.up[u.id] = lv(u.id) + 1; if (S.q) { S.q.sp += c; S.q.nb++; } save(); render();
       };
     });
   }
@@ -4032,7 +4029,7 @@
     if (current && !current.done) {
       /* įjungus ×2 – dvigubai greičiau, bet tik tiek, kiek sukaupta bonuso laiko (jis mažėja po sekundę per sekundę) */
       var fast = boostOn() && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
-      if (fast > 0) { S.boost -= fast; if (S.led) S.led.bu += fast; }
+      if (fast > 0) { S.boost -= fast; if (S.q) S.q.bu += fast; }
       acc += perSec() * (dt + fast);
       acc = eraseNext(acc).rest;
       var w = S.scroll && !document.hidden && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
