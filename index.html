@@ -275,6 +275,12 @@
   #ghBox h5 { font-size:13px; }
   #ghStatus.warn { color:#a4511f; font-weight:600; }
   #ghStatus.ok { color:var(--green); }
+  #cfBox { margin-top:12px; padding-top:12px; border-top:1px solid #eaecf0; }
+  #cfBox h5 { font-size:13px; }
+  #cfForm { display:grid; gap:6px; margin-top:8px; }
+  #cfForm[hidden] { display:none; }
+  #cfForm input { width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:2px; }
+  #cfOff { margin:6px 0; }
   #ghForm { display:grid; gap:6px; margin-top:8px; }
   #ghForm[hidden] { display:none; }
   #ghForm input { width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:2px; }
@@ -327,7 +333,7 @@
     #orig { order:5; }
     #startBtn:not([hidden]) { display:block; order:5; flex:0 0 auto; }
     #projPanel, #langPanel, #setPanel { left:8px; right:8px; width:auto; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); }
-    input[type=search], #ghForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
+    input[type=search], #ghForm input, #cfForm input { font-size:16px; }      /* mažesnį šriftą „iPhone“ priartina */
     .layout { display:block; padding:0 12px 130px; }
     #article { overflow-x:auto; }
     .wscroll { overflow-x:auto; clear:both; }
@@ -377,7 +383,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v109 · atnaujinta 2026-12-04 14:45</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v110 · atnaujinta 2026-12-04 15:04</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -454,6 +460,17 @@
           <input type="password" id="ghToken" placeholder="žetonas (github_pat_…)" autocomplete="off" aria-label="GitHub žetonas">
         </div>
         <div id="ghButtons"></div>
+      </div>
+      <div id="cfBox">
+        <h5>Apsauga nuo sukčiavimo (Cloudflare)</h5>
+        <div class="sub" id="cfStatus"></div>
+        <div id="cfForm">
+          <input type="text" id="cfUrl" placeholder="Worker adresas (https://….workers.dev)" autocomplete="off" spellcheck="false" aria-label="Cloudflare Worker adresas">
+          <input type="password" id="cfCode" placeholder="įjungimo kodas" autocomplete="off" aria-label="Įjungimo kodas">
+          <button type="button" id="cfOn">Įjungti</button>
+        </div>
+        <button type="button" id="cfOff" hidden>Išjungti apsaugą</button>
+        <div class="sub">Kas kelias minutes žaidimas Worker'iui nusiunčia taškus, sunaikintų straipsnių skaičių, trintuko lygį ir ×2 laiką. Jei pokytis per didelis (neįmanomas per praėjusį laiką), progresas sumažinamas iki leistino.</div>
       </div>
       <div class="sub totline" id="verSet"></div>
     </div>
@@ -4082,6 +4099,73 @@
   $("startedBars").onchange = function () { S.startedBars = this.checked; applyBars(this.checked); save(); };
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
+  /* ---------- apsauga nuo sukčiavimo (Cloudflare Worker, žr. cloudflare-worker.js) ----------
+     Worker'is prisimena paskutinį patvirtintą tašką ir tikrina, ar pokytis įmanomas per praėjusį laiką. S.cf = { pid, sk } yra progreso faile
+     (kad kitas įrenginys tą pačią apsaugą tęstų), o Worker'io adresas ir įrenginio numeris – tik šioje naršyklėje. */
+  var CF_KEY = "wikitrintukas_cf", CF_EVERY = 5 * 60000, cf = { url: "", dev: "" }, cfBusy = false, cfSent = "", cfWhen = 0, cfMsg = "", cfBanner = null;
+  try { cf = Object.assign(cf, JSON.parse(localStorage.getItem(CF_KEY)) || {}); } catch (e) {}
+  if (!/^[a-z0-9]{8,64}$/.test(cf.dev || "")) cf.dev = (Math.random().toString(36).slice(2) + "00000000").slice(0, 8) + Date.now().toString(36);
+  function cfStore() { try { localStorage.setItem(CF_KEY, JSON.stringify(cf)); } catch (e) {} }
+  cfStore();
+  function cfClaim() { return { T: S.total, D: S.destroyed, L: lv("worker"), M: S.money, B: S.boost || 0 }; }
+  function cfPost(path, body) {          // be Content-Type antraštės: naršyklė nesiunčia išankstinės užklausos
+    return fetch(cf.url + path, { method: "POST", body: JSON.stringify(body) }).then(function (r) {
+      return r.json().then(function (j) { j.status = r.status; return j; }, function () { return { status: r.status, error: "HTTP " + r.status }; });
+    });
+  }
+  function cfNotice(before, a, changed) {
+    if (!cfBanner) {
+      cfBanner = document.createElement("div");
+      cfBanner.style.cssText = "position:fixed;left:8px;right:8px;bottom:60px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;cursor:pointer";
+      cfBanner.onclick = function () { cfBanner.style.display = "none"; };
+      document.body.appendChild(cfBanner);
+    }
+    var names = { T: "ištrinta", D: "straipsnių", L: "trintuko lygis", M: "taškai", B: "×2 laikas" }, parts = changed.map(function (k) { return names[k] + " " + fmt(before[k]) + " → " + fmt(a[k]); });
+    cfBanner.textContent = "⚠ Apsauga: progresas sumažintas iki patvirtinto (" + parts.join("; ") + "). Jei tai klaida, Nustatymuose išjunkite apsaugą. (Bakstelėkite, kad paslėptumėte.)";
+    cfBanner.style.display = "block";
+  }
+  function cfApply(before, a, changed) {          // keičiamos tik apkarpytos reikšmės (per tą trumpą laiką žaista toliau – to nenumetame)
+    var set = { T: function () { if (a.T < S.total) S.total = a.T; }, D: function () { if (a.D < S.destroyed) S.destroyed = a.D; },
+      L: function () { if (a.L < lv("worker")) S.up.worker = a.L; }, M: function () { if (a.M < S.money) S.money = a.M; }, B: function () { if (a.B < (S.boost || 0)) S.boost = a.B; } };
+    changed.forEach(function (k) { if (set[k]) set[k](); });
+    try { localStorage.setItem("wikitrintukas_cf_before", JSON.stringify({ when: Date.now(), claim: before, allowed: a, changed: changed })); } catch (e) {}
+    cfSent = ""; save(); render(); showStats(); cfNotice(before, a, changed);
+  }
+  function cfSync(force) {
+    if (!cf.url || !S.cf || cfBusy || frozen) return Promise.resolve();
+    var claim = cfClaim(), sig = [claim.T, claim.D, claim.L, claim.M, claim.B].join(":");
+    if (force !== true && sig === cfSent) return Promise.resolve();          // nieko nepasikeitė – Worker'io neapkraunama
+    cfBusy = true;
+    return cfPost("/sync", { pid: S.cf.pid, sk: S.cf.sk, dev: cf.dev, claim: claim }).then(function (j) {
+      if (j.ok) { cfWhen = Date.now(); cfMsg = ""; cfSent = sig; if (j.clamped && j.allowed) cfApply(claim, j.allowed, j.changed || []); }
+      else cfMsg = j.error || ("HTTP " + j.status);
+    }).catch(function () { cfMsg = "nėra ryšio"; }).then(function () { cfBusy = false; showCf(); });
+  }
+  function showCf() {
+    var on = !!(cf.url && S.cf), txt;
+    $("cfForm").hidden = on; $("cfOff").hidden = !on;
+    $("cfCode").hidden = !!S.cf;          // jau įjungtas kitame įrenginyje (pid yra faile): reikia tik adreso
+    $("cfOn").textContent = S.cf ? "Prijungti" : "Įjungti";
+    if (on) txt = (cfWhen ? "✔ Patvirtinta " + new Date(cfWhen).toLocaleTimeString("lt-LT") : "Įjungta, laukiama patvirtinimo…") + (cfMsg ? " · ⚠ " + cfMsg : "");
+    else txt = (S.cf ? "Šio progreso apsauga įjungta kitame įrenginyje; įrašykite Worker adresą." : "Išjungta.") + (cfMsg ? " ⚠ " + cfMsg : "");
+    if ($("cfStatus").textContent !== txt) $("cfStatus").textContent = txt;
+  }
+  $("cfUrl").value = cf.url || "";
+  $("cfOn").onclick = function () {
+    var url = $("cfUrl").value.trim().replace(/\/+$/, ""), code = $("cfCode").value;
+    if (!/^https?:\/\/[^\s\/]+/.test(url)) { cfMsg = "Įrašykite Worker adresą (https://…)"; return showCf(); }
+    if (!S.cf && !code) { cfMsg = "Įrašykite įjungimo kodą"; return showCf(); }
+    cf.url = url; cfStore(); cfMsg = "jungiama…"; showCf();
+    if (S.cf) { cfSync(true); return; }
+    cfBusy = true;
+    cfPost("/enroll", { code: code, dev: cf.dev, claim: cfClaim() }).then(function (j) {
+      if (j.ok && j.pid) { S.cf = { pid: j.pid, sk: j.sk }; cfMsg = ""; cfSent = ""; cfWhen = Date.now(); $("cfCode").value = ""; save(); }
+      else cfMsg = j.error || ("HTTP " + j.status);
+    }).catch(function () { cfMsg = "nepavyko prisijungti prie Worker'io"; }).then(function () { cfBusy = false; showCf(); });
+  };
+  $("cfOff").onclick = function () { if (!confirm("Išjungti apsaugą šiame progrese? Vėl įjungti reikės kodo.")) return; delete S.cf; cfSent = ""; cfWhen = 0; cfMsg = ""; save(); showCf(); };
+  showCf();
+  setTimeout(cfSync, 8000); setInterval(cfSync, CF_EVERY);
   var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") PANELS.forEach(function (p) { if (!$(p[0]).hidden) { p[2](false); $(p[3]).focus(); } });
