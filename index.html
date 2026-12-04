@@ -241,6 +241,7 @@
   #started button { display:flex; justify-content:space-between; gap:8px; width:100%; text-align:left; font-weight:400; font-size:13px; color:var(--link); background:#fff; }
   #stip { position:fixed; z-index:50; max-width:min(420px, 92vw); padding:4px 8px; font-size:12px; line-height:1.35; color:#fff; background:#222; border-radius:4px; pointer-events:none; box-shadow:0 2px 8px rgba(0,0,0,.3); }
   #stip[hidden] { display:none; }
+  #startedBox.bars #started button:not(.ask) { background-image:linear-gradient(90deg, rgba(20,134,109,.30) var(--p,0%), rgba(20,134,109,0) var(--p,0%)); }      /* nustatymas S.startedBars: žalia juosta per visą mygtuką pagal ištrintą % */
   #started button:hover { filter:brightness(.97); }
   #started button { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
   #started button .sreset { display:none; flex:none; padding:0 4px; align-self:center; opacity:.5; cursor:pointer; font-size:12px; }
@@ -374,7 +375,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v104 · atnaujinta 2026-12-04 10:09</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v105 · atnaujinta 2026-12-04 13:20</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -425,6 +426,11 @@
         <legend>Ištrintos vietos</legend>
         <label><input type="checkbox" id="collapse"> ⬆ Sutraukti puslapį į viršų</label>
         <div class="sub">Visiškai ištrintos pastraipos, sąrašų punktai, eilutės ir nuotraukos nebeužima vietos (pavieniai žodžiai palieka tarpus). Dar neištrinti rėmeliai nemažėja: tekstas juose pakyla į viršų.</div>
+      </fieldset>
+      <fieldset id="barSet">
+        <legend>Pradėti straipsniai</legend>
+        <label><input type="checkbox" id="startedBars"> 🟩 Žalia juosta pagal ištrintą %</label>
+        <div class="sub">Kiekvieno pradėto straipsnio langelis iš kairės nuspalvinamas žaliai tiek, kiek straipsnio jau ištrinta.</div>
       </fieldset>
       <fieldset id="boostSet">
         <legend>Greičio ×2 laikas</legend>
@@ -3978,6 +3984,9 @@
   $("boostOn").checked = $("boostTop").checked = boostOn();
   $("boostOn").onchange = function () { setBoostOn(this.checked); };
   $("boostTop").onchange = function () { setBoostOn(this.checked); };
+  $("startedBars").checked = S.startedBars !== false;          // pagal nutylėjimą įjungta
+  $("startedBox").classList.toggle("bars", $("startedBars").checked);
+  $("startedBars").onchange = function () { S.startedBars = this.checked; $("startedBox").classList.toggle("bars", this.checked); save(); };
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
   var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
