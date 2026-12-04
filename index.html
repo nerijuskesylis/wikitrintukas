@@ -315,6 +315,7 @@
     .brand, .head-stats { display:none; }
     #now { order:1; flex:1 1 0; min-width:0; }
     #now b { font-size:17px; }
+    #now.bars { padding:2px 6px; border-radius:4px; background-image:linear-gradient(90deg, rgba(20,134,109,.30) var(--np,0%), rgba(20,134,109,.07) var(--np,0%)); }          /* telefonas: viršutinis pavadinimo langelis žaliuoja pagal ištrintą % */
     #nowLeft { display:inline; }
     #boost { top:auto; bottom:90px; }
     #setBox { order:2; margin-left:auto; position:static; }
@@ -375,7 +376,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v105 · atnaujinta 2026-12-04 13:20</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v106 · atnaujinta 2026-12-04 13:23</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -430,7 +431,7 @@
       <fieldset id="barSet">
         <legend>Pradėti straipsniai</legend>
         <label><input type="checkbox" id="startedBars"> 🟩 Žalia juosta pagal ištrintą %</label>
-        <div class="sub">Kiekvieno pradėto straipsnio langelis iš kairės nuspalvinamas žaliai tiek, kiek straipsnio jau ištrinta.</div>
+        <div class="sub">Kiekvieno pradėto straipsnio langelis iš kairės nuspalvinamas žaliai tiek, kiek straipsnio jau ištrinta. Telefone taip pat žaliuoja viršutinė juosta su dabar trinamo straipsnio pavadinimu.</div>
       </fieldset>
       <fieldset id="boostSet">
         <legend>Greičio ×2 laikas</legend>
@@ -686,6 +687,8 @@
     });
     list.sort(function (a, b) { return b.p.ts - a.p.ts; });
     if (cur) list.unshift(cur);
+    var np = cur ? Math.min(100, Math.max(cur.p.pct, 1.5)).toFixed(1) : current && current.done ? 100 : 0;          // telefono viršutinė juosta
+    if ($("now")._np !== np) { $("now")._np = np; $("now").style.setProperty("--np", np + "%"); }
     var sig = (S.langs ? S.langs.ts : 0) + "|" + Object.keys(S.fandoms).length + "|" + list.map(function (x) { return (x.live ? "*" : "") + x.lang + ":" + x.p.t; }).join("|");
     if (sig === startedSig) {
       list.forEach(function (x, i) { if (startedBtn[i] && startedBtn[i]._pct !== x.p.pct.toFixed(1)) { startedBtn[i]._pct = x.p.pct.toFixed(1); fillStarted(startedBtn[i], x.p.pct); } });
@@ -3985,8 +3988,9 @@
   $("boostOn").onchange = function () { setBoostOn(this.checked); };
   $("boostTop").onchange = function () { setBoostOn(this.checked); };
   $("startedBars").checked = S.startedBars !== false;          // pagal nutylėjimą įjungta
-  $("startedBox").classList.toggle("bars", $("startedBars").checked);
-  $("startedBars").onchange = function () { S.startedBars = this.checked; $("startedBox").classList.toggle("bars", this.checked); save(); };
+  function applyBars(on) { $("startedBox").classList.toggle("bars", on); $("now").classList.toggle("bars", on); }
+  applyBars($("startedBars").checked);
+  $("startedBars").onchange = function () { S.startedBars = this.checked; applyBars(this.checked); save(); };
   $("collapse").checked = !!S.collapse;
   $("collapse").onchange = function () { S.collapse = this.checked; if (S.collapse) { if (current) refold(); } else unfold(); save(); showBar(); };
   var PANELS = [["projPanel", "#projBox", openProj, "proj"], ["langPanel", "#langBox", openLangs, "lang"], ["setPanel", "#setBox", openSettings, "gear"]];
