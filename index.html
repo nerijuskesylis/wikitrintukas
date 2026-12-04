@@ -372,7 +372,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v100 · atnaujinta 2026-12-03 23:20</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v101 · atnaujinta 2026-12-04 09:29</small></div>
   <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2392,9 +2392,14 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
   /* Stack Exchange: be rakto ~300 užklausų per parą; atsakymai ateina kartu su klausimu, todėl vienas atsitiktinių sąrašas duoda 20 pilnų straipsnių */
   var seCache = {};
+  var seNext = 0;       // ne anksčiau už šį laiką siunčiama kita užklausa (Stack Exchange „backoff“ ir bent 0,5 s pauzė)
   function seGet(key, path) {
-    return fetch("https://api.stackexchange.com/2.3" + path + (path.indexOf("?") < 0 ? "?" : "&") + "site=" + encodeURIComponent(codeOf(key)) + "&filter=" + encodeURIComponent(SE_FILTER))
-      .then(function (r) { return r.json(); }).then(function (j) {
+    var wait = Math.max(0, seNext - Date.now());
+    seNext = Math.max(seNext, Date.now()) + 500;
+    return new Promise(function (ok) { setTimeout(ok, wait); }).then(function () {
+      return fetch("https://api.stackexchange.com/2.3" + path + (path.indexOf("?") < 0 ? "?" : "&") + "site=" + encodeURIComponent(codeOf(key)) + "&filter=" + encodeURIComponent(SE_FILTER));
+    }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.backoff) seNext = Math.max(seNext, Date.now() + j.backoff * 1000 + 500);
         if (j.error_id) { var e = new Error(j.error_message || j.error_name); if (j.error_id === 502 || j.error_name === "throttle_violation") e.quota = true; throw e; }
         (j.items || []).forEach(function (q) { if (q.question_id) seCache[key + "|" + q.question_id] = q; });
         return j.items || [];
