@@ -378,7 +378,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v114 · atnaujinta 2026-12-05 12:00</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v115 · atnaujinta 2026-12-05 12:40</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -397,6 +397,8 @@
         <option value="name">Rikiuoti: pagal pavadinimą</option>
         <option value="desc">Rikiuoti: daugiausia straipsnių viršuje</option>
         <option value="asc">Rikiuoti: mažiausiai straipsnių viršuje</option>
+        <option value="leftdesc">Rikiuoti: daugiausia likusių viršuje</option>
+        <option value="leftasc">Rikiuoti: mažiausiai likusių viršuje</option>
       </select>
       <div class="sub" id="langNote"></div>
       <div id="langList"></div>
@@ -3229,7 +3231,8 @@
     if (proj === "devto") byName = function (a, b) { return a[0] === "devto:en" ? -1 : b[0] === "devto:en" ? 1 : a[2].localeCompare(b[2]); };          // „Visos temos“ pirmos, toliau abėcėlės tvarka
     if (proj === "arxiv" || proj === "europepmc") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : b[0].localeCompare(a[0]); };          // „Visi mėnesiai“ pirmi, toliau naujausi viršuje
     if (sort !== "name") byName = (function (name) {       // pagal straipsnių skaičių; nežinomas skaičius – visada gale
-      return function (a, b) { var x = cnt(a[0]), y = cnt(b[0]); if (!x !== !y) return x ? -1 : 1; return (sort === "desc" ? y - x : x - y) || name(a, b); };
+      var left = /^left/.test(sort), num = function (k) { var n = cnt(k); return n && left ? Math.max(0, n - played(k) - startedN(k)) + 1 : n; };       // „Liko“ = iš viso − sunaikinta − pradėta (+1, kad 0 nebūtų „nežinoma“)
+      return function (a, b) { var x = num(a[0]), y = num(b[0]); if (!x !== !y) return x ? -1 : 1; return (/desc$/.test(sort) ? y - x : x - y) || name(a, b); };
     })(byName);
     var done = list.filter(function (l) { return isFull(l[0]); }), open = list.filter(function (l) { return !isFull(l[0]); });       // užbaigtos – pačioje apačioje
     /* žaistos kalbos lieka bendrame sąraše; atskirai – tik 100 % užbaigtos (atsiradus naujų straipsnių jos grįžta atgal) */
@@ -3324,10 +3327,11 @@
     seq++; clearTimeout(retryTimer); loading = false; queue = []; backoff = 0;       // nutraukiama, kas dar buvo kraunama
     snapshot(); showPick(); save(); buildProj(); showStats();       // užduotis nepradedama – pradedama mygtuku
   }
+  function fmtTimes(t) { return t.toLocaleString("lt-LT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }       // sunkumo daugiklis su viena dešimtaine: ×10,1
   function difficulty(l) {
-    var hp = letterHp(l), level = levelOf(l), times = Math.round(hp / LATIN_HP);
+    var hp = letterHp(l), level = levelOf(l), times = Math.round(hp / LATIN_HP * 10) / 10;
     var x = document.createElement("span");
-    x.className = "diff " + level[2]; x.textContent = level[1] + (times > 1 ? " ×" + times : "");
+    x.className = "diff " + level[2]; x.textContent = level[1] + (times > 1 ? " ×" + fmtTimes(times) : "");
     x.title = "Viena raidė turi apie " + Math.round(hp).toLocaleString("lt-LT") + " gyvybių (lotyniška – apie " + LATIN_HP + ")";
     return x;
   }
@@ -3896,7 +3900,7 @@
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
     var se = current && siteEntry(S.lang), dEl = se ? difficulty(se) : null, dSig = dEl ? dEl.className + dEl.textContent : "";
-    if (dEl) { dEl.title = dEl.textContent + " – " + dEl.title; dEl.textContent = "×" + Math.max(1, Math.round(letterHp(se) / LATIN_HP)); }          // dabartinės kalbos sunkumas šalia pavadinimo
+    if (dEl) { dEl.title = dEl.textContent + " – " + dEl.title; dEl.textContent = "×" + fmtTimes(Math.round(letterHp(se) / LATIN_HP * 10) / 10); }          // dabartinės kalbos sunkumas šalia pavadinimo
     if ($("nowDiff")._sig !== dSig) { $("nowDiff")._sig = dSig; $("nowDiff").textContent = ""; if (dEl) $("nowDiff").appendChild(dEl); }
     $("orig").disabled = !current;
     var dt = "Naujas atsitiktinis straipsnis: " + (randomOn() ? (S.rand.proj === "all" ? "Random (visi šaltiniai)" : "Random (" + project(S.rand.proj).name + ")") : siteTitle(S.lang));
