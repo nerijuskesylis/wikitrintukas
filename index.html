@@ -378,7 +378,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v116 · atnaujinta 2026-12-05 13:10</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v117 · atnaujinta 2026-12-05 13:50</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2374,7 +2374,8 @@
     S.money += r.lang + r.total + r.count;
     S.boost = (S.boost || 0) + boost;
     if (S.q) { S.q.pr += r.lang + r.total + r.count; S.q.be += boost; }
-    (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r, boost: boost };       // kad langas liktų ir perkrovus puslapį
+    var ups = bonusAt ? bonusUps(bonusAt) : []; bonusAt = bonusSnap();
+    (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r, boost: boost, ups: ups };       // kad langas liktų ir perkrovus puslapį
     var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
     S.back = null;
     save();
@@ -2433,7 +2434,7 @@
   function showEnded(x, back) {
     resetPage(); $("title").textContent = ""; $("title").hidden = true;
     body.innerHTML = '<div class="msg"><b>Straipsnis sunaikintas!</b>' + (x.full ? fmt(x.full) + ' gyvybių' : '') +
-      (x.reward ? rewardText(x.reward) : '') + (x.boost ? '<br>⚡ ×2 laikas +' + fmtDur(x.boost) : '') +
+      (x.reward ? rewardText(x.reward) : '') + (x.boost ? '<br>⚡ ×2 laikas +' + fmtDur(x.boost) : '') + upsText(x.ups) +
       '<br><br><div class="endbtns"></div></div>';
     var box = body.querySelector(".endbtns");
     var add = function (text, cls, title, fn) {
@@ -2905,6 +2906,7 @@
         if (resetWant && resetWant === norm(t)) { resetWant = null; loading = false; undoProgress(); return; }
         window.scrollTo(0, y || 0);
         loading = false; save(); render();
+        bonusAt = bonusSnap();          // nuo čia skaičiuojama, kurie bonusai pakils trinant šį straipsnį
       });
     }).catch(function (e) {
       if (my !== seq) return;
@@ -3590,6 +3592,28 @@
      Greičiau trinami tik tos rūšies taikiniai (ir trintuko, ir paspaudimu). Gyvybės ir už jas gaunamos raidės nesikeičia. */
   /* char – to paties simbolio kiekis, chars – visų simbolių kartu (ši premija galioja visiems simboliams); linijoms skaičiuojamas ilgis, rėmeliams – plotas (pikseliais) */
   var BONUS_EVERY = { char: 10000, chars: 1000000, px: 10000000, linePx: 1000000, boxPx: 10000000 };
+  /* bonusų nuotrauka: bendri (simbolių, pikselių, linijų, rėmelių) ir kiekvieno simbolio, kurio bonusas jau ne 0 */
+  var bonusAt = null;
+  function bonusSnap() {
+    var s = { "Visi simboliai": bonus(charSum, "chars"), "Nuotraukų pikseliai": bonus(T.px, "px"), "Linijų ilgis": bonus(T.linePx, "linePx"), "Rėmelių plotas": bonus(T.boxPx, "boxPx") };
+    Object.keys(T.chars).forEach(function (c) { var b = bonus(T.chars[c], "char"); if (b) s["#" + c] = b; });
+    return s;
+  }
+  /* kurie bonusai pakilo nuo nuotraukos was: [[pavadinimas, buvo, dabar], …] – pirma bendri, tada simboliai */
+  function bonusUps(was) {
+    var now = bonusSnap(), out = [];
+    Object.keys(now).forEach(function (k) {
+      if (now[k] <= (was[k] || 0)) return;
+      var c = k.charAt(0) === "#" ? k.slice(1) : null;
+      out.push([c ? (/\p{L}/u.test(c) ? "Raidė" : "Simbolis") + " „" + c + "“" : k, was[k] || 0, now[k]]);
+    });
+    return out;
+  }
+  function upsText(ups) {
+    if (!ups || !ups.length) return "";
+    var max = 40, rows = ups.slice(0, max).map(function (u) { return "<br>" + esc(u[0]) + ": +" + u[1] + " % → <span style=\"font-weight:700\">+" + u[2] + " %</span>"; }).join("");
+    return "<br><br><strong>📈 Pakilo greičio bonusai (" + ups.length + ")</strong>" + rows + (ups.length > max ? "<br>…ir dar " + (ups.length - max) : "");
+  }
   function bonus(count, kind) { return Math.floor((count || 0) / BONUS_EVERY[kind]); }       // procentais
   var charSum = Object.keys(T.chars).reduce(function (s, c) { return s + T.chars[c]; }, 0);      // visų ištrintų simbolių kiekis
   /* kiek kartų greičiau trinamas šis taikinys */
@@ -3896,7 +3920,7 @@
   function render() {
     showStarted(); drawStats(); showTotal(); showGhTime();
     /* viršuje visada matyti, kuris straipsnis trinamas (jo pavadinimas pačiame puslapyje ištrinamas pirmas) */
-    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : "";          // trinant užrašo nėra, baigus – „Sunaikinta“
+    var name = current ? current.name || current.title : "–", label = "";          // užrašo nėra nei trinant, nei baigus
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
     var se = current && siteEntry(S.lang), dEl = se ? difficulty(se) : null, dSig = dEl ? dEl.className + dEl.textContent : "";
