@@ -378,8 +378,8 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v115 · atnaujinta 2026-12-05 12:40</small></div>
-  <div id="now"><small><span id="nowDiff"></span><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
+  <div class="brand">Wiki trintukas<small id="ver">v116 · atnaujinta 2026-12-05 13:10</small></div>
+  <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
     <label class="bankSw" title="Naudoti ×2 laiką: kol įjungta, trintukai trina 2 kartus greičiau. Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
@@ -693,7 +693,7 @@
     });
     list.sort(function (a, b) { return b.p.ts - a.p.ts; });
     if (cur) list.unshift(cur);
-    var hpTxt = current && full ? " · " + Math.max(0, Math.ceil(left)).toLocaleString("lt-LT") + " / " + Math.round(full).toLocaleString("lt-LT") : "";          // viršuje: straipsnio gyvybės liko / iš viso
+    var hpTxt = current && full ? ($("nowLabel").textContent ? " · " : "") + Math.max(0, Math.ceil(left)).toLocaleString("lt-LT") + " / " + Math.round(full).toLocaleString("lt-LT") : "";          // viršuje: straipsnio gyvybės liko / iš viso
     if ($("nowHp").textContent !== hpTxt) $("nowHp").textContent = hpTxt;
     var np = cur ? Math.min(100, Math.max(cur.p.pct, 1.5)).toFixed(1) : current && current.done ? 100 : 0;          // telefono viršutinė juosta
     if ($("now")._np !== np) { $("now")._np = np; $("now").style.setProperty("--np", np + "%"); }
@@ -3101,8 +3101,8 @@
     $("destroyed").textContent = fmt(S.destroyed);
     $("wikiLeft").textContent = articleCount ? "Liko straipsnių: " + (isExact(l) ? "" : "≈") + Math.max(0, articleCount - goneCount()).toLocaleString("lt-LT") + " · atlikta " + donePct(l) +
       (c && !isExact(l) ? " · tiksliai skaičiuojama, rasta: " + c.n.toLocaleString("lt-LT") : "") : "";
-    var nl = articleCount ? " · liko " + (isExact(l) ? "" : "≈") + Math.max(0, articleCount - goneCount()).toLocaleString("lt-LT") + " str." : "";
-    if ($("nowLeft").textContent !== nl) $("nowLeft").textContent = nl;       // telefone – šalia „Dabar trinama“
+    var nl = articleCount ? ($("nowLabel").textContent || $("nowHp").textContent ? " · liko " : "liko ") + (isExact(l) ? "" : "≈") + Math.max(0, articleCount - goneCount()).toLocaleString("lt-LT") + " str." : "";
+    if ($("nowLeft").textContent !== nl) $("nowLeft").textContent = nl;       // telefone – šalia gyvybių skaičiaus
     buildLangs();
   }
   function loadCount() {
@@ -3896,7 +3896,7 @@
   function render() {
     showStarted(); drawStats(); showTotal(); showGhTime();
     /* viršuje visada matyti, kuris straipsnis trinamas (jo pavadinimas pačiame puslapyje ištrinamas pirmas) */
-    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : "Dabar trinama";
+    var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : "";          // trinant užrašo nėra, baigus – „Sunaikinta“
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
     var se = current && siteEntry(S.lang), dEl = se ? difficulty(se) : null, dSig = dEl ? dEl.className + dEl.textContent : "";
