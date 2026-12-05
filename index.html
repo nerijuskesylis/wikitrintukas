@@ -169,6 +169,7 @@
   #bank.off b { color:var(--mute); }
   #findSet .search { max-width:none; }
   #findSet input[type=search] { flex:1; min-width:0; }
+  #nowDiff .diff { display:inline-block; margin-right:5px; font-size:10px; line-height:14px; vertical-align:1px; }
   #now small { display:block; font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #nowLeft { display:none; }               /* likusių straipsnių skaičius – tik telefone (kompiuteryje jis rodomas dešinėje viršuje) */
   /* kol įjungta varnelė „Naudoti“ ir yra sukaupto laiko, trintukai trina dvigubai greičiau */
@@ -377,8 +378,8 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v113 · atnaujinta 2026-12-04 15:21</small></div>
-  <div id="now"><small><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
+  <div class="brand">Wiki trintukas<small id="ver">v114 · atnaujinta 2026-12-05 12:00</small></div>
+  <div id="now"><small><span id="nowDiff"></span><span id="nowLabel">Dabar trinama</span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
     <label class="bankSw" title="Naudoti ×2 laiką: kol įjungta, trintukai trina 2 kartus greičiau. Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
@@ -3894,6 +3895,9 @@
     var name = current ? current.name || current.title : "–", label = current && current.done ? "Sunaikinta" : "Dabar trinama";
     if ($("nowTitle").textContent !== name) { $("nowTitle").textContent = name; $("now").title = name; }
     if ($("nowLabel").textContent !== label) $("nowLabel").textContent = label;
+    var se = current && siteEntry(S.lang), dEl = se ? difficulty(se) : null, dSig = dEl ? dEl.className + dEl.textContent : "";
+    if (dEl) { dEl.title = dEl.textContent + " – " + dEl.title; dEl.textContent = "×" + Math.max(1, Math.round(letterHp(se) / LATIN_HP)); }          // dabartinės kalbos sunkumas šalia pavadinimo
+    if ($("nowDiff")._sig !== dSig) { $("nowDiff")._sig = dSig; $("nowDiff").textContent = ""; if (dEl) $("nowDiff").appendChild(dEl); }
     $("orig").disabled = !current;
     var dt = "Naujas atsitiktinis straipsnis: " + (randomOn() ? (S.rand.proj === "all" ? "Random (visi šaltiniai)" : "Random (" + project(S.rand.proj).name + ")") : siteTitle(S.lang));
     if ($("dieBtn").title !== dt) $("dieBtn").title = dt;
