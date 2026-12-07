@@ -298,6 +298,8 @@
   #stats em { margin-left:6px; font-style:normal; font-size:11px; font-weight:700; color:var(--green); white-space:nowrap; }
   #chars div { flex-wrap:wrap; column-gap:6px; row-gap:0; min-width:0; }      /* netilpusi premija nukeliama į antrą eilutę */
   #chars em { margin-left:auto; }
+  /* langelis žaliuoja iš kairės proporcingai tam, kiek jau sukaupta iki kito +1 % greičio bonuso (--bp) */
+  #chars div, #stats tr.bp { background-image:linear-gradient(90deg, rgba(20,134,109,.28) var(--bp,0%), rgba(20,134,109,0) var(--bp,0%)); }
   #chars span { white-space:nowrap; }
   /* lietimas: greiti bakstelėjimai netolina vaizdo, nežymi teksto ir neatveria meniu */
   #article { touch-action:manipulation; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
@@ -381,7 +383,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v119 · atnaujinta 2026-12-07 08:56</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v120 · atnaujinta 2026-12-07 08:59</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3690,12 +3692,14 @@
     var keys = Object.keys(T.chars).sort(function (a, b) { return T.chars[b] - T.chars[a] || a.localeCompare(b, "lt"); });
     $("statRows").textContent = "";
     var next = function (count, kind) { return "Iki kito +1 % greičio: " + n(BONUS_EVERY[kind] - count % BONUS_EVERY[kind]); };
+    var toNext = function (count, kind) { return ((count || 0) % BONUS_EVERY[kind] / BONUS_EVERY[kind] * 100).toFixed(1); };          // kiek % kelio iki kito bonuso jau nueita
     [["Simboliai", charSum, "chars"], ["Žodžiai (iki galo)", T.words], ["Nuotraukų pikseliai", T.px, "px"], ["Nuotraukos (iki galo)", T.images],
      ["Linijos", T.lines], ["Linijų ilgis, px", T.linePx, "linePx"], ["Rėmeliai", T.boxes], ["Rėmelių plotas, px", T.boxPx, "boxPx"]].forEach(function (row) {
       var tr = $("statRows").insertRow(), name = tr.insertCell(); name.textContent = row[0]; tr.insertCell().textContent = n(row[1]);
       if (!row[2]) return;
       var tag = document.createElement("em"); tag.textContent = "+" + bonus(row[1], row[2]) + " %"; name.appendChild(tag);
       tr.title = next(row[1], row[2]);
+      tr.className = "bp"; tr.style.setProperty("--bp", toNext(row[1], row[2]) + "%");
     });
     $("charsHead").textContent = "Simboliai (skirtingų: " + n(keys.length) + (keys.length > 600 ? ", rodoma 600" : "") + ")";
     var box = $("chars"), top = box.scrollTop; box.textContent = "";
@@ -3705,6 +3709,7 @@
       var p = bonus(T.chars[c], "char");
       if (p) { var tag = document.createElement("em"); tag.textContent = "+" + p + " %"; d.appendChild(tag); d.className = "up1"; }
       d.title = next(T.chars[c], "char");
+      d.style.setProperty("--bp", toNext(T.chars[c], "char") + "%");
     });
     box.scrollTop = top;
     $("statsSince").textContent = "Skaičiuojama nuo " + new Date(T.since).toLocaleDateString("lt-LT") + ".";
