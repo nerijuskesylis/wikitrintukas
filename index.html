@@ -383,7 +383,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v121 · atnaujinta 2026-12-07 10:15</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v122 · atnaujinta 2026-12-07 11:38</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1768,7 +1768,7 @@
         if (lazy && (!src || /^data:/i.test(src))) { src = lazy; el.setAttribute("src", src); }       // Fandom tikrą paveikslėlį įkelia tik slenkant
         if (src.indexOf("//") === 0) el.setAttribute("src", "https:" + src);
         else if (src.charAt(0) === "/") el.setAttribute("src", siteHost(S.lang) + src);
-        if (/nocookie\.net/.test(el.getAttribute("src") || "")) { el.setAttribute("data-q", el.getAttribute("src")); el.removeAttribute("src"); el.removeAttribute("loading"); }       // Fandom nuotraukos keliamos eilės tvarka po vieną (žr. pumpImages)
+        if (/nocookie\.net/.test(el.getAttribute("src") || "")) { el.setAttribute("data-q", el.getAttribute("src")); el.removeAttribute("referrerpolicy"); el.removeAttribute("src"); el.removeAttribute("loading"); }       // Fandom nuotraukos keliamos eilės tvarka po vieną (žr. pumpImages)
         /* Fandom galerijoje visoms nuotraukoms parašytas tas pats width ir height (pvz. 185 × 185), o tikras rodomas dydis – jos rėmo stiliuje */
         var frame = el.closest(".gallery-image-wrapper");
         if (frame && parseInt(frame.style.width, 10) > 0 && parseInt(frame.style.height, 10) > 0) {
