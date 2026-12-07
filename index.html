@@ -383,7 +383,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v122 · atnaujinta 2026-12-07 11:38</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v123 · atnaujinta 2026-12-07 11:44</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1894,15 +1894,20 @@
      pirmiausia matomų ekrane, tada seniausiai bandytų */
   var IMG_PER_TRY = 4, imgTried = 0, imgBusy = null, imgStart = 0;
   /* Fandom nuotraukos keliamos po vieną: kita prašoma tik kai ankstesnė įsikėlė, nepavyko arba praėjo 15 s; pirmiausia matomos ekrane */
+  var IMG_PARALLEL = 2, imgActive = [];
   function pumpImages(now) {
-    if (imgBusy && (imgBusy.complete || now - imgStart > 15000 || !body.contains(imgBusy))) imgBusy = null;
-    if (imgBusy) return;
+    imgActive = imgActive.filter(function (x) { return !(x.img.complete || now - x.t > 15000 || !body.contains(x.img)); });
+    imgBusy = imgActive.length ? imgActive[0].img : null;
+    if (imgActive.length >= IMG_PARALLEL) return;
     var pend = [].slice.call(body.querySelectorAll("img[data-q]"));
     if (!pend.length) return;
-    var pick = pend[0], vh = window.innerHeight;
-    for (var i = 0; i < pend.length; i++) { var r = pend[i].getBoundingClientRect(); if (r.height > 0 && r.bottom > 0 && r.top < vh) { pick = pend[i]; break; } }
-    var u = pick.getAttribute("data-q"); pick.removeAttribute("data-q"); pick.setAttribute("src", u);
-    imgBusy = pick; imgStart = now;
+    var vh = window.innerHeight, seen = pend.filter(function (p) { var r = p.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < vh; });
+    seen.concat(pend).slice(0, IMG_PARALLEL - imgActive.length).forEach(function (pick) {
+      if (!pick.getAttribute("data-q")) return;
+      var u = pick.getAttribute("data-q"); pick.removeAttribute("data-q"); pick.setAttribute("src", u);
+      imgActive.push({ img: pick, t: now });
+    });
+    imgBusy = imgActive.length ? imgActive[0].img : null;
   }
   function retryImages(now) {
     pumpImages(now);
@@ -3708,8 +3713,8 @@
     $("statRows").textContent = "";
     var next = function (count, kind) { return "Iki kito +1 % greičio: " + n(BONUS_EVERY[kind] - count % BONUS_EVERY[kind]); };
     var toNext = function (count, kind) { return ((count || 0) % BONUS_EVERY[kind] / BONUS_EVERY[kind] * 100).toFixed(1); };          // kiek % kelio iki kito bonuso jau nueita
-    [["Simboliai", charSum, "chars"], ["Žodžiai (iki galo)", T.words], ["Nuotraukų pikseliai", T.px, "px"], ["Nuotraukos (iki galo)", T.images],
-     ["Linijos", T.lines], ["Linijų ilgis, px", T.linePx, "linePx"], ["Rėmeliai", T.boxes], ["Rėmelių plotas, px", T.boxPx, "boxPx"]].forEach(function (row) {
+    [["Simboliai", charSum, "chars"], ["Nuotraukų pikseliai", T.px, "px"],
+     ["Linijos", T.lines], ["Linijų ilgis, px", T.linePx, "linePx"], ["Rėmelių plotas, px", T.boxPx, "boxPx"]].forEach(function (row) {
       var tr = $("statRows").insertRow(), name = tr.insertCell(); name.textContent = row[0]; tr.insertCell().textContent = n(row[1]);
       if (!row[2]) return;
       var tag = document.createElement("em"); tag.textContent = "+" + bonus(row[1], row[2]) + " %"; name.appendChild(tag);
