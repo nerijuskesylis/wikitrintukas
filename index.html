@@ -383,7 +383,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v120 · atnaujinta 2026-12-07 08:59</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v121 · atnaujinta 2026-12-07 10:15</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1768,6 +1768,7 @@
         if (lazy && (!src || /^data:/i.test(src))) { src = lazy; el.setAttribute("src", src); }       // Fandom tikrą paveikslėlį įkelia tik slenkant
         if (src.indexOf("//") === 0) el.setAttribute("src", "https:" + src);
         else if (src.charAt(0) === "/") el.setAttribute("src", siteHost(S.lang) + src);
+        if (/nocookie\.net/.test(el.getAttribute("src") || "")) { el.setAttribute("data-q", el.getAttribute("src")); el.removeAttribute("src"); el.removeAttribute("loading"); }       // Fandom nuotraukos keliamos eilės tvarka po vieną (žr. pumpImages)
         /* Fandom galerijoje visoms nuotraukoms parašytas tas pats width ir height (pvz. 185 × 185), o tikras rodomas dydis – jos rėmo stiliuje */
         var frame = el.closest(".gallery-image-wrapper");
         if (frame && parseInt(frame.style.width, 10) > 0 && parseInt(frame.style.height, 10) > 0) {
@@ -1806,7 +1807,7 @@
 
   function imageSize(img) {
     var r = img.getBoundingClientRect();
-    var asked = +((/scale-to-width-down\/(\d+)/.exec(img.getAttribute("src") || "") || [])[1] || 0);      // jei paveikslėlis taip ir neįsikėlė: adrese prašytas plotis, aukštis – apytikslis
+    var asked = +((/scale-to-width-down\/(\d+)/.exec(img.getAttribute("src") || img.getAttribute("data-q") || "") || [])[1] || 0);      // jei paveikslėlis taip ir neįsikėlė: adrese prašytas plotis, aukštis – apytikslis
     var w = parseInt(img.getAttribute("width"), 10) || Math.round(r.width) || img.naturalWidth || asked || 20;
     var h = parseInt(img.getAttribute("height"), 10) || Math.round(r.height) || img.naturalHeight || Math.round(asked * 2 / 3) || 20;
     return { w: Math.max(1, w), h: Math.max(1, h) };
@@ -1883,7 +1884,7 @@
 
   /* ---------- neįsikėlusios nuotraukos: kol yra ką kita trinti, jos netrinamos, o įkelti jas bandoma kas sekundę ---------- */
   body.addEventListener("load", function (ev) { if (ev.target.tagName === "IMG") ev.target._loaded = true; }, true);       // „load“ nekyla aukštyn, todėl gaudoma einant žemyn
-  function unloaded(img) { return !!img.getAttribute("src") && !(img.complete && (img.naturalWidth > 0 || img._loaded)); }     // _loaded – SVG be savų matmenų
+  function unloaded(img) { return !!(img.getAttribute("src") || img.getAttribute("data-q")) &&!(img.complete && (img.naturalWidth > 0 || img._loaded)); }     // _loaded – SVG be savų matmenų
   /* ar taikinio dar negalima trinti: neįsikėlusi nuotrauka arba rėmelis, kuriame tokia dar neištrinta (rėmelis trinamas po savo turinio) */
   function waiting(it) {
     if (it.size) return it.el.tagName === "IMG" && unloaded(it.el);
@@ -1891,10 +1892,24 @@
   }
   /* kas sekundę iš naujo prašoma ne daugiau kaip IMG_PER_TRY nuotraukų (kad serveris neatmestų dėl per didelio srauto):
      pirmiausia matomų ekrane, tada seniausiai bandytų */
-  var IMG_PER_TRY = 4, imgTried = 0;
+  var IMG_PER_TRY = 4, imgTried = 0, imgBusy = null, imgStart = 0;
+  /* Fandom nuotraukos keliamos po vieną: kita prašoma tik kai ankstesnė įsikėlė, nepavyko arba praėjo 15 s; pirmiausia matomos ekrane */
+  function pumpImages(now) {
+    if (imgBusy && (imgBusy.complete || now - imgStart > 15000 || !body.contains(imgBusy))) imgBusy = null;
+    if (imgBusy) return;
+    var pend = [].slice.call(body.querySelectorAll("img[data-q]"));
+    if (!pend.length) return;
+    var pick = pend[0], vh = window.innerHeight;
+    for (var i = 0; i < pend.length; i++) { var r = pend[i].getBoundingClientRect(); if (r.height > 0 && r.bottom > 0 && r.top < vh) { pick = pend[i]; break; } }
+    var u = pick.getAttribute("data-q"); pick.removeAttribute("data-q"); pick.setAttribute("src", u);
+    imgBusy = pick; imgStart = now;
+  }
   function retryImages(now) {
+    pumpImages(now);
     if (now - imgTried < 1000 || !current || current.done) return;
+    if (imgBusy || body.querySelector("img[data-q]")) return;          // eilėje dar yra nuotraukų – pakartotinių bandymų kol kas nėra
     imgTried = now;
+    IMG_PER_TRY = 1;
     var list = [];
     items.forEach(function (it) {
       var img = it.el;
