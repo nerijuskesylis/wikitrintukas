@@ -383,7 +383,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v123 · atnaujinta 2026-12-07 11:44</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v124 · atnaujinta 2026-12-07 12:19</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3714,7 +3714,7 @@
     var next = function (count, kind) { return "Iki kito +1 % greičio: " + n(BONUS_EVERY[kind] - count % BONUS_EVERY[kind]); };
     var toNext = function (count, kind) { return ((count || 0) % BONUS_EVERY[kind] / BONUS_EVERY[kind] * 100).toFixed(1); };          // kiek % kelio iki kito bonuso jau nueita
     [["Simboliai", charSum, "chars"], ["Nuotraukų pikseliai", T.px, "px"],
-     ["Linijos", T.lines], ["Linijų ilgis, px", T.linePx, "linePx"], ["Rėmelių plotas, px", T.boxPx, "boxPx"]].forEach(function (row) {
+     ["Linijų ilgis, px", T.linePx, "linePx"], ["Rėmelių plotas, px", T.boxPx, "boxPx"]].forEach(function (row) {
       var tr = $("statRows").insertRow(), name = tr.insertCell(); name.textContent = row[0]; tr.insertCell().textContent = n(row[1]);
       if (!row[2]) return;
       var tag = document.createElement("em"); tag.textContent = "+" + bonus(row[1], row[2]) + " %"; name.appendChild(tag);
