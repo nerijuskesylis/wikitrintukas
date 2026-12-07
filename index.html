@@ -237,6 +237,9 @@
   .up b { font-size:13px; }
   .up small { display:block; font-size:11px; color:var(--mute); line-height:1.35; }
   .up button { min-width:78px; font-size:12px; font-variant-numeric:tabular-nums; }
+  /* pirkimo mygtukas žaliuoja iš kairės proporcingai turimiems pinigams (--buy: kiek % kainos jau sukaupta); pilnai žalias – galima pirkti */
+  .up button, .up button:hover:not(:disabled) { background-image:linear-gradient(90deg, rgba(20,134,109,.38) var(--buy,0%), rgba(20,134,109,0) var(--buy,0%)); }
+  .up button:disabled { opacity:.85; color:var(--mute); }
   .box[hidden] { display:none; }
   #started { max-height:220px; overflow:auto; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }      /* ilgas pavadinimas trumpinamas, o ne išstumia kalbą ir procentus */
   /* ištrinta dalis – žalias mygtuko plotas nuo kairės (--p nustato žaidimas) */
@@ -378,7 +381,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v118 · atnaujinta 2026-12-05 14:20</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v119 · atnaujinta 2026-12-07 08:56</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3968,6 +3971,8 @@
       var t = maxed ? "Turi" : fmt(cost(u));
       if (b.textContent !== t) b.textContent = t;
       b.disabled = !!maxed || S.money < cost(u);
+      var bp = maxed ? 0 : Math.max(0, Math.min(100, S.money / cost(u) * 100)).toFixed(1);
+      if (b._buy !== bp) { b._buy = bp; b.style.setProperty("--buy", bp + "%"); }
     });
   }
 
