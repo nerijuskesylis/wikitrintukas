@@ -219,6 +219,11 @@
   #body .hatnote, #body .dablink { font-style:italic; padding-left:22px; font-size:13px; }
   #body blockquote { margin:8px 30px; }
   .msg { padding:40px 0; text-align:center; color:var(--mute); font-size:16px; }
+  #loadBar { max-width:360px; margin:40px auto; text-align:center; color:var(--mute); font-size:15px; font-variant-numeric:tabular-nums; }
+  #loadBar .lbtrack { height:10px; margin-top:10px; border-radius:5px; background:#e3e6ea; overflow:hidden; }
+  #loadBar .lbfill { height:100%; width:0; border-radius:5px; background:var(--link); transition:width .2s linear; }
+  #loadBar.busy .lbfill { width:30% !important; transition:none; animation:lbslide 1.2s ease-in-out infinite alternate; }
+  @keyframes lbslide { from { margin-left:0; } to { margin-left:70%; } }
   .msg b { color:var(--green); display:block; font:400 28px Georgia, serif; margin-bottom:6px; }
   .endbtns { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-bottom:8px; }
   .attr { margin-top:10px; border-top:1px solid #eaecf0; padding-top:8px; font-size:11px; color:var(--mute); }
@@ -383,7 +388,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v127 · atnaujinta 2026-12-10 06:44</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v128 · atnaujinta 2026-12-10 22:50</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -478,6 +483,7 @@
 <div class="layout">
   <main id="article">
     <h1 id="title">…</h1>
+    <div id="loadBar" dir="ltr" hidden><div id="loadText"></div><div class="lbtrack" role="progressbar" aria-label="Straipsnio krovimas" aria-valuemin="0" aria-valuemax="100"><div class="lbfill"></div></div></div>
     <div id="body"><div class="msg">Kraunama…</div></div>
   </main>
 
@@ -1762,7 +1768,58 @@
   function api(params, key) {
     var u = apiUrl(key || S.lang);
     for (var k in params) u += "&" + k + "=" + encodeURIComponent(params[k]);
-    return fetch(u).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+    return pull(u).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+
+  /* ---------- krovimo juosta: kiek straipsnio jau atsisiųsta ----------
+     loadP – dabar kraunamas straipsnis; tracking nustatomas tik tol, kol load() kviečia fetchPage, kad į juostą nepatektų kitos (foninės) užklausos.
+     Tikslus dydis (Content-Length) žinomas retai, nes svetainės siunčia suspaustą tekstą dalimis. MediaWiki svetainėms jis apytiksliai
+     apskaičiuojamas pagal straipsnio wikitext ilgį (est): HTML būna kelis kartus ilgesnis, tas santykis kiekvienai svetainei išmokstamas. */
+  var loadP = null, tracking = null, loadTimer = 0, htmlRatio = {};
+  function pull(u, lp) { lp = lp || tracking; return fetch(u).then(function (r) { return track(r, lp); }); }
+  function track(r, lp) {
+    if (!lp || !r.ok || !r.body || !r.body.getReader) return r;
+    var rd = r.body.getReader(), parts = [];
+    lp.total = +r.headers.get("Content-Length") || 0; lp.got = 0;
+    return (function next() {
+      return rd.read().then(function (x) {
+        if (x.done) { lp.full = true; return new Response(new Blob(parts), { status: r.status, headers: r.headers }); }
+        lp.on = true; parts.push(x.value); lp.got += x.value.length;
+        return next();
+      });
+    })();
+  }
+  function loadStart(title) {
+    var key = S.lang, lp = loadP = { key: key, got: 0, total: 0, est: 0, wiki: 0, imgs: 0, imgsDone: 0, max: 0 };
+    clearInterval(loadTimer); loadTimer = setInterval(drawLoad, 100);
+    if (isMW(projOf(key))) setTimeout(function () {          // dydžio klausiama tik jei straipsnis per pusę sekundės neatsisiuntė (greitiems – jokios papildomos užklausos)
+      if (loadP !== lp || !loading || lp.full) return;
+      api({ action: "query", prop: "info", redirects: 1, titles: title }, key).then(function (j) {
+        lp.wiki = (((j.query || {}).pages || [])[0] || {}).length || 0;
+        lp.est = lp.wiki * (htmlRatio[key] || 6);
+      }).catch(function () {});
+    }, 500);
+    drawLoad();
+    return lp;
+  }
+  function loadGot(lp) {          // tekstas atsisiųstas: įsimenama, kiek kartų HTML ilgesnis už wikitext
+    if (lp.wiki && lp.got) htmlRatio[lp.key] = htmlRatio[lp.key] ? (htmlRatio[lp.key] + lp.got / lp.wiki) / 2 : lp.got / lp.wiki;
+  }
+  function drawLoad() {
+    var el = $("loadBar"), lp = loadP;
+    if (!loading || !lp) { loadP = null; clearInterval(loadTimer); el.hidden = true; return; }
+    el.hidden = false;
+    var size = lp.total >= lp.got ? lp.total : 0, guess = !size && lp.est, p = null;
+    if (lp.full) p = lp.imgs ? 80 + 20 * lp.imgsDone / lp.imgs : 95;          // tekstas – iki 80 %, likę 20 % – nuotraukos, kurių matmenų dar reikia
+    else if (lp.on && (size || guess)) p = 80 * Math.min(guess ? 0.95 : 1, lp.got / (size || guess));
+    if (p !== null) p = lp.max = Math.max(lp.max, p);          // juosta niekada negrįžta atgal
+    var kb = lp.got ? (lp.got < 1048576 ? Math.max(1, Math.round(lp.got / 1024)) + " KB" : (lp.got / 1048576).toFixed(1).replace(".", ",") + " MB") : "";
+    var text = lp.full && lp.imgs ? "Kraunamos nuotraukos: " + lp.imgsDone + " iš " + lp.imgs : lp.full ? "Ruošiama…" : lp.on ? "Kraunama… " + kb : "Kraunama… laukiama atsakymo";
+    $("loadText").textContent = text + (p !== null ? " · " + (guess && !lp.full ? "apie " : "") + Math.round(p) + " %" : "");
+    el.classList.toggle("busy", p === null);
+    el.querySelector(".lbfill").style.width = (p || 0) + "%";
+    var bar = el.querySelector(".lbtrack");
+    if (p === null) bar.removeAttribute("aria-valuenow"); else bar.setAttribute("aria-valuenow", Math.round(p));
   }
 
   /* ---------- straipsnis ---------- */
@@ -1901,11 +1958,15 @@
       return document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : null;
     });
   }
-  function imagesSized() {
+  function imagesSized(lp) {
     var waiting = [].filter.call(body.querySelectorAll("img"), function (img) { return !(img.getAttribute("width") && img.getAttribute("height")); }).map(function (img) {
       img.removeAttribute("loading");          // „lazy“ paveikslėlis būtų įkeltas tik priartėjus
       if (img.complete) return null;
-      return new Promise(function (ok) { img.addEventListener("load", ok, { once: true }); img.addEventListener("error", ok, { once: true }); });
+      return new Promise(function (ok) {
+        var done = function () { if (lp) lp.imgsDone++; ok(); };
+        if (lp) lp.imgs++;
+        img.addEventListener("load", done, { once: true }); img.addEventListener("error", done, { once: true });
+      });
     });
     return Promise.race([Promise.all(waiting), new Promise(function (ok) { setTimeout(ok, IMG_WAIT); })]);
   }
@@ -2600,7 +2661,7 @@
      Straipsnio raktas (title) – tai, kas įrašoma į S.gone ir S.prog: MediaWiki – pavadinimas, DEV ir Stack Exchange – numeris.
      fetchPage grąžina { title: raktas, name: rodomas pavadinimas, html, url }; randomIds – atsitiktinių straipsnių raktų sąrašą. */
   function missing(msg) { var e = new Error(msg || "Tokio straipsnio nėra"); e.missing = true; return e; }
-  function getJson(u) { return fetch(u).then(function (r) { if (r.status === 404) throw missing(); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
+  function getJson(u, lp) { return pull(u, lp).then(function (r) { if (r.status === 404) throw missing(); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
   function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function unesc(t) { return new DOMParser().parseFromString("<b>" + t + "</b>", "text/html").body.textContent; }       // Stack Exchange pavadinimai ateina su HTML ženklais (&#39;)
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
@@ -2611,8 +2672,9 @@
   function seGet(key, path) {
     var wait = Math.max(0, seNext - Date.now());
     seNext = Math.max(seNext, Date.now()) + 500;
+    var lp = tracking;
     return new Promise(function (ok) { setTimeout(ok, wait); }).then(function () {
-      return fetch("https://api.stackexchange.com/2.3" + path + (path.indexOf("?") < 0 ? "?" : "&") + "site=" + encodeURIComponent(codeOf(key)) + "&filter=" + encodeURIComponent(SE_FILTER) + "&key=" + SE_KEY);
+      return pull("https://api.stackexchange.com/2.3" + path + (path.indexOf("?") < 0 ? "?" : "&") + "site=" + encodeURIComponent(codeOf(key)) + "&filter=" + encodeURIComponent(SE_FILTER) + "&key=" + SE_KEY, lp);
     }).then(function (r) { return r.json(); }).then(function (j) {
         if (j.backoff) seNext = Math.max(seNext, Date.now() + j.backoff * 1000 + 500);
         if (j.error_id) { var e = new Error(j.error_message || j.error_name); if (j.error_id === 502 || j.error_name === "throttle_violation") e.quota = true; throw e; }
@@ -2654,7 +2716,7 @@
   var seBooks = {}, seOrder = [];
   function seBook(slug) {
     if (seBooks[slug]) return Promise.resolve(seBooks[slug]);
-    return fetch("https://standardebooks.org/ebooks/" + slug + "/text/single-page").then(function (r) {
+    return pull("https://standardebooks.org/ebooks/" + slug + "/text/single-page").then(function (r) {
       if (r.status === 404) throw missing();
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.text();
@@ -2749,7 +2811,7 @@
     return base + path + (path.indexOf("?") < 0 ? "?" : "&") + "l=english&cc=us";
   }
   function steamReady() { return !!(localStorage.getItem("steamProxy") || STEAM_PROXY); }
-  function steamGet(path) { return new Promise(function (ok) { ok(steamUrl(path)); }).then(getJson); }
+  function steamGet(path) { var lp = tracking; return new Promise(function (ok) { ok(steamUrl(path)); }).then(function (u) { return getJson(u, lp); }); }
   function steamPage(id, d) {
     var names = function (a) { return (a || []).map(function (x) { return esc(x.description || x); }).join(", "); };
     var row = function (k, v) { return v ? "<tr><th>" + k + "</th><td>" + v + "</td></tr>" : ""; };
@@ -2828,7 +2890,7 @@
     if (p === "europepmc") {
       var pmc = String(id).trim().replace(/^.*?(PMC\d+).*$/i, "$1").toUpperCase();
       if (!/^PMC\d+$/.test(pmc)) return Promise.reject(missing());
-      return fetch(EPMC + "/" + pmc + "/fullTextXML").then(function (r) {
+      return pull(EPMC + "/" + pmc + "/fullTextXML").then(function (r) {
         if (r.status === 404) throw missing("Šio straipsnio pilno teksto nėra");
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.text();
@@ -2843,7 +2905,7 @@
       var aid = String(id).trim().replace(/^(https?:\/\/)?(www\.)?arxiv\.org\/(abs|html|pdf)\//i, "").replace(/\.pdf$/i, "").replace(/v\d+$/i, "");
       if (!/^\d{4}\.\d{4,5}$/.test(aid)) return Promise.reject(missing());
       var noHtml = function () { return new Promise(function (ok) { setTimeout(ok, 400); }).then(function () { throw missing("Šis straipsnis neturi HTML versijos"); }); };       // pauzė, kad nebūtų per daug užklausų iš eilės
-      return fetch("https://arxiv.org/html/" + aid).then(function (r) {
+      return pull("https://arxiv.org/html/" + aid).then(function (r) {
         if (r.status === 404) return noHtml();
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.text().then(function (txt) { return arxivPage(aid, txt); });
@@ -2978,9 +3040,11 @@
     if (isGone(title)) { clearTimeout(retryTimer); if (random) siteRandom(); else showMissing(title); return; }
     save(); clearTimeout(retryTimer); loading = true; current = null; items = []; left = full = 0; hover = null;      // pirma įsimenama, kiek ištrinta ankstesniame straipsnyje
     resetPage(); $("title").textContent = "…";
-    body.innerHTML = '<div class="msg">Kraunama…</div>';
-    var my = ++seq;
-    fetchPage(S.lang, title).then(function (page) {
+    body.innerHTML = "";
+    var my = ++seq, lp = tracking = loadStart(title), asked;
+    try { asked = fetchPage(S.lang, title); } finally { tracking = null; }
+    asked.then(function (page) {
+      lp.full = true; loadGot(lp);
       if (my !== seq) return;                       // tuo tarpu pakeista kalba: senas atsakymas nebereikalingas
       backoff = 0;
       var t = page.title;
@@ -2990,7 +3054,7 @@
       $("title").textContent = page.name;
       body.innerHTML = "";
       while (html.firstChild) body.appendChild(document.adoptNode(html.firstChild));
-      return mathify().then(imagesSized).then(function () {
+      return mathify().then(function () { return imagesSized(lp); }).then(function () {
         if (my !== seq) return;
         current = { title: t, name: page.name, url: page.url, done: false };
         (S.last || (S.last = {}))[S.lang] = t;          // šis straipsnis atsidarys ir perkrovus puslapį
@@ -3000,12 +3064,12 @@
         collect(); restore(t);
         if (resetWant && resetWant === norm(t)) { resetWant = null; loading = false; undoProgress(); return; }
         window.scrollTo(0, y || 0);
-        loading = false; save(); render();
+        loading = false; drawLoad(); save(); render();
         bonusAt = bonusSnap();          // nuo čia skaičiuojama, kurie bonusai pakils trinant šį straipsnį
       });
     }).catch(function (e) {
       if (my !== seq) return;
-      loading = false; resetWant = null;
+      loading = false; drawLoad(); resetWant = null;
       if (resetSkip()) return;
       if (e.missing && random) return siteRandom();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
       if (e.missing) {
