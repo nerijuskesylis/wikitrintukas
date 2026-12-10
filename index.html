@@ -383,7 +383,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v126 · atnaujinta 2026-12-09 14:23</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v127 · atnaujinta 2026-12-10 06:44</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -448,7 +448,7 @@
         <label><input type="checkbox" id="boostOn"> ⚡ Naudoti ×2 laiką</label>
         <div class="sub">Kol įjungta, trintukai patys trina 2 kartus greičiau – laikyti nuspaudus nereikia. Išjungus, sukauptas laikas neeikvojamas. Už sunaikintus straipsnius jis kaupiasi ir toliau.</div>
         <label><input type="checkbox" id="holdBoost"> ✋ ×2 laikant paspaudus</label>
-        <div class="sub">Kol laikai nuspaudęs pelę ar pirštą (ne ant mygtukų), trintukai trina 2 kartus greičiau, sukauptas ×2 laikas neeikvojamas. Bet kol ši parinktis įjungta, už sunaikintus straipsnius ×2 laikas nekaupiamas.</div>
+        <div class="sub">Kol laikai nuspaudęs pelę ar pirštą (ne ant mygtukų), trintukai trina 2 kartus greičiau, sukauptas ×2 laikas neeikvojamas. Už sunaikintus straipsnius ×2 laikas kaupiasi kaip įprasta.</div>
       </fieldset>
       <fieldset id="soundSet">
         <legend>Garsas</legend>
@@ -2449,7 +2449,7 @@
     if (!current || current.done) return;
     current.done = true; left = 0;
     S.destroyed++; if (S.q) S.q.nf++; markGone(current.title); delete started()[norm(current.title)];
-    var r = reward(full), boost = S.holdBoost ? 0 : full / BOOST_PER;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos; įjungus ×2 laikant paspaudus – nekaupiamas
+    var r = reward(full), boost = full / BOOST_PER;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos
     S.money += r.lang + r.total + r.count;
     S.boost = (S.boost || 0) + boost;
     if (S.q) { S.q.pr += r.lang + r.total + r.count; S.q.be += boost; }
