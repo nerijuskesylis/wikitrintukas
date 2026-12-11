@@ -388,7 +388,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v129 · atnaujinta 2026-12-11 09:12</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v130 · atnaujinta 2026-12-11 09:18</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3406,6 +3406,7 @@
   }
   /* savas išskleidžiamas sąrašas (paprastame <select> juostų nupiešti negalima): straipsnių skaičius ir žalia sunaikintos dalies juosta */
   var langSig = "";
+  var COLL_LT = new Intl.Collator("lt"), COLL_EN = new Intl.Collator("en");
   var EXT_NOTE = {
     wikihow: "wikiHow – tik anglų kalba: kitų kalbų wikiHow neleidžia gauti atsitiktinių straipsnių. Straipsnių skaičius apytikslis (pagal svetainės žemėlapį).",
     europepmc: "Europe PMC – medicinos ir biologijos straipsniai, kurių pilnas tekstas laisvai prieinamas (PubMed Central). Rodomas tekstas, lentelės ir paveikslai. Pasirink mėnesį (pagal publikavimo datą) arba „Visi mėnesiai“. Mėnesio straipsnių skaičius tikslus (sąraše jie skaičiuojami po vieną fone); „Visų mėnesių“ – apytikslis.",
@@ -3456,9 +3457,9 @@
     if (lvl !== "any") list = list.filter(function (l) { return levelOf(l)[2] === lvl; });          // sunkumo mygtukai kartu yra ir sąrašo filtras
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
     var box = $("langList"), top = box.scrollTop; box.textContent = "";
-    var byName = function (a, b) { return a[2].localeCompare(b[2], "lt"); };
+    var byName = function (a, b) { return COLL_LT.compare(a[2], b[2]); };          // Intl.Collator daug greitesnis už localeCompare (Fandom sąraše – tūkstančiai eilučių)
     if (proj === "devto") byName = function (a, b) { return a[0] === "devto:en" ? -1 : b[0] === "devto:en" ? 1 : a[2].localeCompare(b[2]); };          // „Visos temos“ pirmos, toliau abėcėlės tvarka
-    if (proj === "standardebooks") byName = function (a, b) { return a[0] === "standardebooks:en" ? -1 : b[0] === "standardebooks:en" ? 1 : a[2].localeCompare(b[2], "en"); };          // „Visos knygos“ pirmos, toliau pagal pavadinimą
+    if (proj === "standardebooks") byName = function (a, b) { return a[0] === "standardebooks:en" ? -1 : b[0] === "standardebooks:en" ? 1 : COLL_EN.compare(a[2], b[2]); };          // „Visos knygos“ pirmos, toliau pagal pavadinimą
     if (proj === "arxiv" || proj === "europepmc") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : b[0].localeCompare(a[0]); };          // „Visi mėnesiai“ pirmi, toliau naujausi viršuje
     if (sort !== "name") byName = (function (name) {       // pagal straipsnių skaičių; nežinomas skaičius – visada gale
       var left = /^left/.test(sort), num = function (k) { var n = cnt(k); return n && left ? Math.max(0, n - played(k) - startedN(k)) + 1 : n; };       // „Liko“ = iš viso − sunaikinta − pradėta (+1, kad 0 nebūtų „nežinoma“)
@@ -3466,21 +3467,41 @@
     })(byName);
     var done = list.filter(function (l) { return isFull(l[0]); }), open = list.filter(function (l) { return !isFull(l[0]); });       // užbaigtos – pačioje apačioje
     /* žaistos kalbos lieka bendrame sąraše; atskirai – tik 100 % užbaigtos (atsiradus naujų straipsnių jos grįžta atgal) */
+    var plan = [];          // eilučių planas: { head } – grupės antraštė, { l } – svetainė, { add } – „pridėti wiki“
     [[(find ? "Rasta" : fandom ? "Visos wiki" : own ? "Visos svetainės" : "Visos kalbos") + " (" + open.length + ")", open.sort(byName)],
      ["Užbaigtos (" + done.length + ")", done.sort(byName)]].forEach(function (g) {
       if (!g[1].length) return;
-      var head = document.createElement("div"); head.className = "lgroup"; head.textContent = g[0]; box.appendChild(head);
-      g[1].forEach(function (l) { box.appendChild(langRow(l)); });
+      plan.push({ head: g[0] });
+      g[1].forEach(function (l) { plan.push({ l: l }); });
     });
-    if (fandom && find && fandomKey(find) && !siteEntry(fandomKey(find))) {        // įrašyta wiki, kurios sąraše nėra, pridedama
-      var add = document.createElement("button"); add.type = "button"; add.className = "lrow ladd"; add.dataset.add = find;
-      add.textContent = "➕ Pridėti Fandom wiki „" + $("langFind").value.trim() + "“";
-      add.onclick = function () { addFandom($("langFind").value); };
-      box.appendChild(add);
-    }
+    if (fandom && find && fandomKey(find) && !siteEntry(fandomKey(find))) plan.push({ add: find });          // įrašyta wiki, kurios sąraše nėra, pridedama
+    /* Fandom sąraše yra tūkstančiai eilučių (apie 55 000 elementų) – telefone jų sukūrimas stabdė puslapį porai sekundžių. Todėl eilutės
+       dedamos dalimis: pirmos iš karto, kitos – slenkant žemyn (žr. langScroll), o grįžtant į ankstesnę slinkties vietą – tiek, kiek reikia jai pasiekti */
+    box._plan = plan; box._at = 0;
+    moreLangRows(box, LANG_ROWS);
+    while (box._at < plan.length && box.scrollHeight < top + box.clientHeight + 600) moreLangRows(box, LANG_ROWS);
     if (!box.firstChild) box.textContent = fandom ? "Tokios wiki nėra. Įrašyk jos pavadinimą (be tarpų) arba adresą." : own ? "Tokios svetainės nėra." : "Tokios kalbos nėra.";
     box.scrollTop = top;
   }
+  var LANG_ROWS = 60;
+  function moreLangRows(box, n) {
+    var plan = box._plan || [], end = Math.min(plan.length, box._at + n), frag = document.createDocumentFragment();
+    for (; box._at < end; box._at++) {
+      var x = plan[box._at];
+      if (x.head) { var head = document.createElement("div"); head.className = "lgroup"; head.textContent = x.head; frag.appendChild(head); }
+      else if (x.add) {
+        var add = document.createElement("button"); add.type = "button"; add.className = "lrow ladd"; add.dataset.add = x.add;
+        add.textContent = "➕ Pridėti Fandom wiki „" + $("langFind").value.trim() + "“";
+        add.onclick = function () { addFandom($("langFind").value); };
+        frag.appendChild(add);
+      } else frag.appendChild(langRow(x.l));
+    }
+    box.appendChild(frag);
+  }
+  $("langList").addEventListener("scroll", function () {
+    var box = this;
+    while (box._plan && box._at < box._plan.length && box.scrollTop + box.clientHeight > box.scrollHeight - 800) moreLangRows(box, LANG_ROWS);
+  }, { passive: true });
   /* kalbos sunkumas pagal raštą: kiek gyvybių vidutiniškai turi viena raidė (Unicode numeris), sprendžiant iš kalbos pavadinimo ta kalba.
      LETTER_HP – išimtys, kai straipsniai rašomi kitokiomis raidėmis nei pavadinimas. */
   var LETTER_HP = { ja: 18000, hak: 150, "zh-min-nan": 150, cdo: 150, gn: 200 };
@@ -3493,13 +3514,20 @@
     if (ts !== wikiNamesTs) { wikiNamesTs = ts; wikiNames = {}; ((S.langs && S.langs.list) || LANGS_FALLBACK).forEach(function (l) { wikiNames[l[0]] = l[1]; }); }
     return wikiNames[code] || wikiNames[code.split("-")[0]] || "";
   }
+  var hpBase = {}, hpBaseTs = -1;          // raidžių sunkumas pagal pavadinimą kiekvienai svetainei skaičiuojamas vieną kartą (Fandom sąraše jų tūkstančiai)
   function letterHp(l) {
-    var code = langCode(l[0]), name = named(projOf(l[0])) ? languageName(code) : l[1];
-    var letters = name.split("/")[0].match(/\p{L}/gu) || [];
-    var hp = LETTER_HP[code] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
-    if (named(projOf(l[0]))) {          // pavadinime yra kinų, korėjiečių ar kitų ne lotyniškų raidžių, nors kalba nurodyta kaip anglų
-      var odd = l[1].match(/[^\u0000-\u024f\P{L}]/gu) || [];
-      if (odd.length) hp = Math.max(hp, codes(odd.join("")) / odd.length);
+    var ts = S.langs ? S.langs.ts : 0;
+    if (ts !== hpBaseTs) { hpBaseTs = ts; hpBase = {}; }
+    var ck = l[0] + "|" + l[1], hp = hpBase[ck];
+    if (hp === undefined) {
+      var code = langCode(l[0]), name = named(projOf(l[0])) ? languageName(code) : l[1];
+      var letters = name.split("/")[0].match(/\p{L}/gu) || [];
+      hp = LETTER_HP[code] || (letters.length ? codes(letters.join("")) / letters.length : LATIN_HP);
+      if (named(projOf(l[0]))) {          // pavadinime yra kinų, korėjiečių ar kitų ne lotyniškų raidžių, nors kalba nurodyta kaip anglų
+        var odd = l[1].match(/[^\u0000-\u024f\P{L}]/gu) || [];
+        if (odd.length) hp = Math.max(hp, codes(odd.join("")) / odd.length);
+      }
+      hpBase[ck] = hp;
     }
     var seen = (S.hpSeen || {})[l[0]];
     return seen && seen.l >= 300 ? seen.h / seen.l : hp;          // kai kalba jau žaista, galioja tikras straipsnių raidžių sunkumas
