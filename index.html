@@ -390,7 +390,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v135 · atnaujinta 2026-12-11 13:07</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v136 · atnaujinta 2026-12-11 14:35</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3345,6 +3345,37 @@
     if ($("nowLeft").textContent !== nl) $("nowLeft").textContent = nl;       // telefone – šalia gyvybių skaičiaus
     buildLangs();
   }
+  /* DEV temos (žymos) straipsnių skaičiaus API neduoda: randamas paskutinis netuščias sąrašo puslapis (po 30) dvejetaine paieška, ~10 užklausų.
+     Be API rakto DEV leidžia tik pirmus 30 000 (1000 puslapių), todėl didesnės temos rodomos kaip 30 000. Skaičius įsimenamas savaitei. */
+  var devBusy = {};
+  function devTagCount(l) {
+    var at = (S.devTagTs || (S.devTagTs = {}))[l];
+    if (devBusy[l] || (at && S.counts[l] && Date.now() - at < 7 * 86400000)) return;
+    devBusy[l] = true;
+    var url = function (pg) { return "https://dev.to/api/articles?tag=" + encodeURIComponent(codeOf(l)) + "&per_page=30&page=" + pg; };
+    var sizes = {};          // puslapis → straipsnių jame
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var ask = function (pg, tries) {          // DEV grąžina 429, jei užklausos dažnesnės nei ~1 per 0,7 s: pauzė prieš kiekvieną, o gavus 429 – ilgesnė ir pakartojimas
+      return wait(700).then(function () { return getJson(url(pg)); }).catch(function (e) {
+        if (tries < 3 && /429/.test(String(e && e.message))) return wait(4000).then(function () { return ask(pg, tries + 1); });
+        throw e;
+      });
+    };
+    var size = function (pg) { return sizes[pg] != null ? Promise.resolve(sizes[pg]) : ask(pg, 0).then(function (j) { return (sizes[pg] = Array.isArray(j) ? j.length : 0); }); };
+    var search = function (lo, hi) {          // lo – puslapis, kuriame yra straipsnių; hi – tuščias arba už ribos
+      if (hi - lo <= 1) return Promise.resolve(lo);
+      var mid = Math.floor((lo + hi) / 2);
+      return size(mid).then(function (n) { return n > 0 ? search(mid, hi) : search(lo, mid); });
+    };
+    size(1).then(function (n1) {
+      if (!n1) return 0;
+      return search(1, 1001).then(function (last) { return size(last).then(function (nl) { return (last - 1) * 30 + nl; }); });
+    }).then(function (n) {
+      devBusy[l] = false;
+      S.counts[l] = Math.max(1, n); S.devTagTs[l] = Date.now(); save();
+      if (l === S.lang) showStats(); else langSig = "";
+    }).catch(function () { devBusy[l] = false; });
+  }
   function loadCount() {
     var l = S.lang;
     showStats();
@@ -3357,6 +3388,7 @@
       }).catch(function () {});
       return;
     }
+    if (projOf(l) === "devto" && parentKey(l)) { devTagCount(l); return; }
     if (projOf(l) === "europepmc" && parentKey(l)) { epmcMonthCount(l); return; }
     if (projOf(l) === "standardebooks" && parentKey(l)) { seBook(codeOf(l)).then(function (b) { seCount(l, b); showStats(); }).catch(function () {}); return; }
     if (!isMW(projOf(l))) return;
@@ -3427,7 +3459,7 @@
     steam: "Steam – parduotuvės žaidimų aprašymai angliškai: pagrindinė informacija, aprašymas, ekrano nuotraukos ir sistemos reikalavimai. Duomenys gaunami per žaidimo tarpinį serverį (Cloudflare). Suaugusiesiems skirti žaidimai praleidžiami.",
     pcgamingwiki: "PCGamingWiki – kompiuterinių žaidimų puslapiai angliškai (taip pat ir Steam žaidimų): aprašymai, sistemos reikalavimai, nustatymai ir pataisymai.",
     arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Pasirink mėnesį (pagal straipsnio numerį, pvz. 2503 – 2025 m. kovas) arba „Visi mėnesiai“. Straipsnių skaičius apytikslis: tikslaus sąrašo arXiv neduoda, o dalis numerių HTML versijos neturi.",
-    devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Galima rinktis temą (žymą) arba „Visos temos“. Temoje imami jos sąrašo straipsniai (naujesni ir populiaresni, ne visas archyvas), jų skaičius nežinomas. „Visų temų“ skaičius apytikslis.",
+    devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Galima rinktis temą (žymą) arba „Visos temos“. Temoje imami jos sąrašo straipsniai (naujesni ir populiaresni, ne visas archyvas). Temos skaičius suskaičiuojamas ją atvėrus, bet DEV leidžia matyti tik pirmus 30 000, todėl didesnės temos rodomos kaip 30 000. „Visų temų“ skaičius apytikslis.",
     stackexchange: "Kiekvienas klausimas su visais atsakymais – vienas straipsnis. Stack Exchange iš vieno interneto adreso leidžia apie 10 000 užklausų per parą (vienos užklausos užtenka 20 atsitiktinių klausimų)."
   };
   function langName(l) { var local = l[2].charAt(0).toUpperCase() + l[2].slice(1); return local + (l[1].toLowerCase() !== l[2].toLowerCase() ? " – " + l[1] : ""); }
