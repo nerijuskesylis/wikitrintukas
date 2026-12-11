@@ -388,11 +388,11 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v131 · atnaujinta 2026-12-11 10:06</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v132 · atnaujinta 2026-12-11 10:57</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
-  <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
+  <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
-    <label class="bankSw" title="Naudoti ×2 laiką: kol įjungta, trintukai trina 2 kartus greičiau. Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
+    <label class="bankSw" title="Naudoti ×2 laiką: kol įjungta, trintukai trina pasirinktą kartų greičiau (nustatymuose). Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
   </div>
   <div id="projBox">
     <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button>
@@ -451,9 +451,11 @@
       <fieldset id="boostSet">
         <legend>Greičio ×2 laikas</legend>
         <label><input type="checkbox" id="boostOn"> ⚡ Naudoti ×2 laiką</label>
-        <div class="sub">Kol įjungta, trintukai patys trina 2 kartus greičiau – laikyti nuspaudus nereikia. Išjungus, sukauptas laikas neeikvojamas. Už sunaikintus straipsnius jis kaupiasi ir toliau.</div>
-        <label><input type="checkbox" id="holdBoost"> ✋ ×2 laikant paspaudus</label>
-        <div class="sub">Kol laikai nuspaudęs pelę ar pirštą (ne ant mygtukų), trintukai trina 2 kartus greičiau, sukauptas ×2 laikas neeikvojamas. Už sunaikintus straipsnius ×2 laikas kaupiasi kaip įprasta.</div>
+        <div class="sub">Kol įjungta, trintukai patys trina pasirinktą kartų greičiau – laikyti nuspaudus nereikia. Išjungus, sukauptas laikas neeikvojamas. Už sunaikintus straipsnius jis kaupiasi ir toliau.</div>
+        <label>🚀 Greitis: ×<select id="boostMult"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+        <div class="sub">Nuo ×1 (be pagreitinimo) iki ×10. Sukauptas laikas eikvojamas proporcingai greičiui: ×2 – 1 s per sekundę, ×4 – 2 s, ×10 – 5 s per sekundę (tad ×10 sukauptą laiką išnaudoja 5 kartus greičiau).</div>
+        <label><input type="checkbox" id="holdBoost"> ✋ Pagreitinimas laikant paspaudus</label>
+        <div class="sub">Kol laikai nuspaudęs pelę ar pirštą (ne ant mygtukų), trintukai trina pasirinktu greičiu (aukščiau), sukauptas ×2 laikas neeikvojamas. Už sunaikintus straipsnius ×2 laikas kaupiasi kaip įprasta.</div>
       </fieldset>
       <fieldset id="soundSet">
         <legend>Garsas</legend>
@@ -4230,9 +4232,10 @@
      Telefone pradėjus slinkti puslapį naršyklė laikymą nutraukia (pointercancel). Nuorodos straipsnyje neatsidaro. */
   var holding = false;
   function boostOn() { return S.boostOn === true; }          // varnelė; pagal nutylėjimą išjungta, kad sukauptas laikas neišeikvotų savaime
-  function holdFast() { return S.holdBoost === true && holding && perSec() > 0; }          // ×2 laikant paspaudus: nemokamas, sukaupto laiko neeikvoja
-  function boosting() { return ((boostOn() && (S.boost || 0) > 0) || holdFast()) && !!current && !current.done; }
-  function showBoost() { $("boost").hidden = !boosting(); }       // ×2 rodoma tik kol tikrai taikomas
+  function boostMult() { var m = Math.round(+S.boostMult); return m >= 1 && m <= 10 ? m : 2; }          // pasirinktas greitis ×1–×10 (pagal nutylėjimą ×2); ×1 – be pagreitinimo
+  function holdFast() { return S.holdBoost === true && holding && perSec() > 0 && boostMult() > 1; }          // pagreitinimas laikant paspaudus: nemokamas, sukaupto laiko neeikvoja
+  function boosting() { return ((boostOn() && boostMult() > 1 && (S.boost || 0) > 0) || holdFast()) && !!current && !current.done; }
+  function showBoost() { var el = $("boost"), t = "⚡ Greitis ×" + boostMult(); el.hidden = !boosting(); if (el.textContent !== t) el.textContent = t; }       // greitis rodomas tik kol tikrai taikomas
   function setHold(on) { if (holding === on) return; holding = on; showBoost(); }
   /* sukauptas ×2 laikas: vienas vienetas su vienu skaičiumi po kablelio → „9,3 s“, „2,1 min.“, „1,1 val.“, „1,2 d.“ */
   function fmtDur(sec) {
@@ -4309,10 +4312,15 @@
     var now = Date.now(), dt = Math.max(0, Math.min(CATCH_UP, (now - last) / 1000)); last = now;
     retryImages(now);
     if (current && !current.done) {
-      /* įjungus ×2 – dvigubai greičiau, bet tik tiek, kiek sukaupta bonuso laiko (jis mažėja po sekundę per sekundę) */
-      var fast = holdFast() ? dt : boostOn() && perSec() > 0 ? Math.min(dt, S.boost || 0) : 0;
-      if (fast > 0 && !holdFast()) { S.boost -= fast; if (S.q) S.q.bu += fast; }
-      acc += perSec() * (dt + fast);
+      /* įjungus pagreitinimą (×m) – m kartų greičiau, bet tik tiek, kiek sukaupta bonuso laiko. Jis eikvojamas proporcingai greičiui: m/2 sekundės per sekundę
+         (×2 – po sekundę per sekundę, ×10 – po 5), todėl didesnis greitis sukauptą laiką išnaudoja greičiau */
+      var m = boostMult(), extra = 0;
+      if (holdFast()) extra = (m - 1) * dt;
+      else if (boostOn() && m > 1 && perSec() > 0) {
+        var rate = m / 2, a = Math.min(dt, (S.boost || 0) / rate);          // kiek tikro laiko pakanka sukaupto laiko
+        if (a > 0) { var used = Math.min(S.boost, a * rate); S.boost -= used; if (S.q) S.q.bu += used; extra = (m - 1) * a; }
+      }
+      acc += perSec() * (dt + extra);
       acc = eraseNext(acc).rest;
       var w = S.scroll && !document.hidden && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
       if (w) {
@@ -4401,6 +4409,8 @@
   function setBoostOn(on) { S.boostOn = on; $("boostOn").checked = $("boostTop").checked = on; save(); showBoost(); render(); }
   $("boostOn").checked = $("boostTop").checked = boostOn();
   $("boostOn").onchange = function () { setBoostOn(this.checked); };
+  $("boostMult").value = boostMult();
+  $("boostMult").onchange = function () { S.boostMult = +this.value; save(); showBoost(); render(); };
   $("holdBoost").checked = S.holdBoost === true;
   $("holdBoost").onchange = function () { S.holdBoost = this.checked; save(); showBoost(); };
   $("boostTop").onchange = function () { setBoostOn(this.checked); };
