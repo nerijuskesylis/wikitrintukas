@@ -390,7 +390,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v134 · atnaujinta 2026-12-11 12:43</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v135 · atnaujinta 2026-12-11 13:07</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3217,6 +3217,14 @@
       loading = false; queue = ids.filter(function (t) { return !isGone(t); });
       if (queue.length) load(queue.shift(), true);
       else if (isMW(projOf(S.lang)) && S.exact[S.lang] && S.exact[S.lang].n <= SMALL) lastArticles();                                                    // maža Vikipedija: likę straipsniai randami iš visų sąrašo
+      else if (projOf(S.lang) === "standardebooks" && codeOf(S.lang) !== "en") {          // pasirinkta knyga: jei sunaikinti visi jos skyriai – pabaiga, o ne begalinis laukimas
+        var bk = codeOf(S.lang), lg = S.lang;
+        seBook(bk).then(function (book) {
+          if (my !== seq || lg !== S.lang) return;
+          if (book.ids.length && book.ids.every(function (id) { return isGone(bk + "#" + id); })) return randomOn() ? randomArticle() : showAllGone();
+          retryTimer = setTimeout(randomOn() ? randomArticle : siteRandom, randomOn() ? 1000 : 5000);
+        }).catch(function () { retryTimer = setTimeout(randomOn() ? randomArticle : siteRandom, 5000); });
+      }
       else retryTimer = setTimeout(randomOn() ? randomArticle : siteRandom, randomOn() ? 1000 : 5000);          // visi 20 jau sunaikinti: imami kiti (Random – kita svetainė)
     }).catch(function (e) {
       if (my !== seq) return;
