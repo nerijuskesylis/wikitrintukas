@@ -388,7 +388,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v128 · atnaujinta 2026-12-10 22:50</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v129 · atnaujinta 2026-12-11 09:12</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina 2 kartus greičiau, kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1810,11 +1810,13 @@
     if (!loading || !lp) { loadP = null; clearInterval(loadTimer); el.hidden = true; return; }
     el.hidden = false;
     var size = lp.total >= lp.got ? lp.total : 0, guess = !size && lp.est, p = null;
-    if (lp.full) p = lp.imgs ? 80 + 20 * lp.imgsDone / lp.imgs : 95;          // tekstas – iki 80 %, likę 20 % – nuotraukos, kurių matmenų dar reikia
-    else if (lp.on && (size || guess)) p = 80 * Math.min(guess ? 0.95 : 1, lp.got / (size || guess));
+    /* tekstas – iki 50 %, nuotraukos, kurių matmenų dar reikia, – iki 60 %, likę 40 % – straipsnio paruošimas žaidimui (lp.prep 0…1) */
+    if (lp.prepOn) p = 60 + 40 * lp.prep;
+    else if (lp.full) p = lp.imgs ? 50 + 10 * lp.imgsDone / lp.imgs : 55;
+    else if (lp.on && (size || guess)) p = 50 * Math.min(guess ? 0.95 : 1, lp.got / (size || guess));
     if (p !== null) p = lp.max = Math.max(lp.max, p);          // juosta niekada negrįžta atgal
     var kb = lp.got ? (lp.got < 1048576 ? Math.max(1, Math.round(lp.got / 1024)) + " KB" : (lp.got / 1048576).toFixed(1).replace(".", ",") + " MB") : "";
-    var text = lp.full && lp.imgs ? "Kraunamos nuotraukos: " + lp.imgsDone + " iš " + lp.imgs : lp.full ? "Ruošiama…" : lp.on ? "Kraunama… " + kb : "Kraunama… laukiama atsakymo";
+    var text = lp.prepOn ? "Ruošiamas straipsnis…" : lp.full && lp.imgs ? "Kraunamos nuotraukos: " + lp.imgsDone + " iš " + lp.imgs : lp.full ? "Ruošiama…" : lp.on ? "Kraunama… " + kb : "Kraunama… laukiama atsakymo";
     $("loadText").textContent = text + (p !== null ? " · " + (guess && !lp.full ? "apie " : "") + Math.round(p) + " %" : "");
     el.classList.toggle("busy", p === null);
     el.querySelector(".lbfill").style.width = (p || 0) + "%";
@@ -2037,33 +2039,63 @@
   function visible(color) { return color && color !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(color); }
 
   /* sąrašo taškai ir horizontalios linijos naršyklėje nėra atskiri elementai, todėl pakeičiami tikrais, kuriuos galima trinti */
-  function decorate(top) {
-    var all = [top].concat([].slice.call(top.querySelectorAll("*")));
-    all.forEach(function (el) {
+  /* Didelius straipsnius (pvz. Fandom „Other Music“ – dešimtys tūkstančių elementų) apdoroti vienu prisėdimu negalima: puslapis pakimba, o krovimo juosta sustoja.
+     Todėl darbas dalijamas į ~10 ms dalis, tarp kurių naršyklė gali piešti ir atsiliepti. Taip pat matuojama ir keičiama atskirai (pirma visi matavimai,
+     tada visi pakeitimai), nes kiekvienas pakeitimas tarp matavimų verčia naršyklę iš naujo skaičiuoti visą išdėstymą. */
+  function chunked(list, fn, prog, stop) {
+    return new Promise(function (ok, fail) {
+      var i = 0;
+      (function run() {
+        if (stop && stop()) return ok();
+        var end = performance.now() + 10;
+        try { while (i < list.length) { fn(list[i], i); i++; if (performance.now() > end) break; } } catch (e) { return fail(e); }
+        if (prog) prog(list.length ? i / list.length : 1);
+        if (i < list.length) setTimeout(run, 0); else ok();
+      })();
+    });
+  }
+  function decorate(top, stop, prog) {
+    var all = [top].concat([].slice.call(top.querySelectorAll("*"))), plan = [];
+    prog = prog || function () {};
+    /* 1 etapas: tik matuojama, kam ir ką reikia pakeisti */
+    return chunked(all, function (el) {
+      if (el.tagName === "LI" && el.parentElement) el._ix = el.parentElement._lis = (el.parentElement._lis || 0) + 1;       // kelintas tarp savo sąrašo LI (numeruotam sąrašui)
       if (!el.getClientRects().length) return;
-      var s = getComputedStyle(el);
+      var s = getComputedStyle(el), p = { el: el, stat: s.position === "static", disp: s.display };
       /* šone plaukiantys elementai (informacinė lentelė, nuotraukos) turi būti virš teksto rėmelių, nes šie tęsiasi po jais ir perimtų paspaudimus */
-      if (s.cssFloat && s.cssFloat !== "none") { if (s.position === "static") el.style.position = "relative"; el.style.zIndex = "1"; }
-      if (el.tagName === "LI" && s.display === "list-item" && s.listStyleType !== "none") {
-        var b = document.createElement("span"), list = el.parentElement;
-        b.className = "wbul";
-        if (list && list.tagName === "OL") b.textContent = ((parseInt(list.getAttribute("start"), 10) || 1) + [].filter.call(list.children, function (c) { return c.tagName === "LI"; }).indexOf(el)) + ".";
-        else b.textContent = s.listStyleType === "circle" ? "◦" : s.listStyleType === "square" ? "▪" : "•";
-        el.style.listStyleType = "none"; if (s.position === "static") el.style.position = "relative";
-        el.insertBefore(b, el.firstChild);
+      if (s.cssFloat && s.cssFloat !== "none") p.float = true;
+      if (el.tagName === "LI" && s.display === "list-item" && s.listStyleType !== "none") p.li = s.listStyleType;
+      if (!(/^(TABLE|TBODY|THEAD|TFOOT|TR|IMG|HR|BR)$/.test(el.tagName) || parseFloat(s.borderLeftWidth) > 0 || parseFloat(s.borderRightWidth) > 0)) {    // rėmeliai ir lentelių kraštai dingsta kartu su turiniu
+        ["Top", "Bottom"].forEach(function (side) {
+          var wd = parseFloat(s["border" + side + "Width"]), color = s["border" + side + "Color"];
+          if (!(wd > 0) || s["border" + side + "Style"] === "none" || !visible(color)) return;
+          (p.lines || (p.lines = [])).push({ side: side, wd: wd, color: color });
+        });
       }
-      if (/^(TABLE|TBODY|THEAD|TFOOT|TR|IMG|HR|BR)$/.test(el.tagName) || parseFloat(s.borderLeftWidth) > 0 || parseFloat(s.borderRightWidth) > 0) return;    // rėmeliai ir lentelių kraštai dingsta kartu su turiniu
-      ["Top", "Bottom"].forEach(function (side) {
-        var wd = parseFloat(s["border" + side + "Width"]), color = s["border" + side + "Color"];
-        if (!(wd > 0) || s["border" + side + "Style"] === "none" || !visible(color)) return;
-        var line = document.createElement("span");
-        line.className = "wline"; line.style.setProperty("--bw", wd + "px"); line.style.setProperty("--bc", color);
-        line.style[side.toLowerCase()] = side === "Top" ? (-wd - 3) + "px" : "-4px";
-        el.style["border" + side + "Color"] = "transparent";
-        if (s.position === "static") el.style.position = "relative";
-        if (s.display === "block") el.style.display = "flow-root";          // linija baigiasi ties šone esančia lentele, o ne eina per ją
-        if (side === "Top") el.insertBefore(line, el.firstChild); else el.appendChild(line);
-      });
+      if (p.float || p.li || p.lines) plan.push(p);
+    }, function (f) { prog(f * 0.7); }, stop).then(function () {
+      /* 2 etapas: pakeitimai */
+      return chunked(plan, function (p) {
+        var el = p.el, stat = p.stat, disp = p.disp;
+        if (p.float) { if (stat) { el.style.position = "relative"; stat = false; } el.style.zIndex = "1"; }
+        if (p.li) {
+          var b = document.createElement("span"), list = el.parentElement;
+          b.className = "wbul";
+          if (list && list.tagName === "OL") b.textContent = ((parseInt(list.getAttribute("start"), 10) || 1) + (el._ix || 1) - 1) + ".";
+          else b.textContent = p.li === "circle" ? "◦" : p.li === "square" ? "▪" : "•";
+          el.style.listStyleType = "none"; if (stat) { el.style.position = "relative"; stat = false; }
+          el.insertBefore(b, el.firstChild);
+        }
+        (p.lines || []).forEach(function (l) {
+          var line = document.createElement("span");
+          line.className = "wline"; line.style.setProperty("--bw", l.wd + "px"); line.style.setProperty("--bc", l.color);
+          line.style[l.side.toLowerCase()] = l.side === "Top" ? (-l.wd - 3) + "px" : "-4px";
+          el.style["border" + l.side + "Color"] = "transparent";
+          if (stat) { el.style.position = "relative"; stat = false; }
+          if (disp === "block") { el.style.display = "flow-root"; disp = "flow-root"; }          // linija baigiasi ties šone esančia lentele, o ne eina per ją
+          if (l.side === "Top") el.insertBefore(line, el.firstChild); else el.appendChild(line);
+        });
+      }, function (f) { prog(0.7 + f * 0.3); }, stop);
     });
   }
 
@@ -2080,13 +2112,10 @@
   }
 
   function addLine(el) { addItem(el, lineHp(el)).len = Math.round(el.getBoundingClientRect().width); }
-  function collect() {
+  function collect(lp, stop) {
     items = []; pos = 0; left = 0; locked = []; lineQ = []; lineAll = false;
-    var base = getComputedStyle(body), found = [];
-    [$("title"), body].forEach(function (top) {                 // pirmiausia pavadinimas, tada visas straipsnis
-      decorate(top); top._live = 0;
-      [].slice.call(top.childNodes).forEach(visit);
-    });
+    var base = getComputedStyle(body), found = [], tops = [$("title"), body];
+    var prep = function (a, b) { return function (f) { if (lp) lp.prep = a + (b - a) * f; }; };       // krovimo juostos eiga: dalis nuo a iki b
     /* rėmelis į sąrašą įrašomas po viso savo turinio, todėl darbininkai pirma ištrina turinį, o tada patį rėmelį */
     function visit(n) {
       if (n.nodeType === 3) { if (/\S/.test(n.nodeValue) && n.parentElement.getClientRects().length) found.push(n); return; }
@@ -2095,37 +2124,66 @@
       [].slice.call(n.childNodes).forEach(visit);
       if (isBox(n)) found.push({ box: n });
     }
-    var cache = new Map();
-    found.forEach(function (n) {
-      if (n.box) {
-        n.box.classList.add("wbox"); var bi = addItem(n.box, boxHp(n.box)), br = n.box.getBoundingClientRect(); bi.box = true; bi.area = Math.round(br.width * br.height);
-        if (n.box.getBoundingClientRect().height < 10) { n.box.classList.add("wthin"); if (getComputedStyle(n.box).position === "static") n.box.style.position = "relative"; }      // plona juostelė: didesnis plotas pataikyti
-        return;
-      }
-      if (n.nodeType === 1) {
-        if (n.classList.contains("wbul")) { addItem(n, codes(n.textContent)).mark = graphemes(n.textContent); return; }      // „12.“ – trys simboliai, „•“ – vienas
-        if (n.classList.contains("wline")) { addLine(n); return; }
-        n.classList.add("wimg");
-        if (n.tagName === "HR") addLine(n);
-        else { var size = imageSize(n); addItem(n, size.w * size.h).size = size; }
-        return;
-      }
-      var parent = n.parentElement, m = cache.get(parent);
-      if (m === undefined) { m = multiplier(parent, base); cache.set(parent, m); }
-      var frag = document.createDocumentFragment();
-      n.nodeValue.split(/(\s+)/).forEach(function (part) {
-        if (!part) return;
-        if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
-        words(part).forEach(function (word) {
-          var span = document.createElement("span");
-          span.className = "w"; span.textContent = word;
-          var it = addItem(span, Math.ceil(codes(word) * m), m); it.word = word;
-          frag.appendChild(span);
-        });
+    /* pirmiausia pavadinimas, tada visas straipsnis */
+    return tops.reduce(function (chain, top, k) {
+      return chain.then(function () { return decorate(top, stop, k ? prep(0.01, 0.55) : prep(0, 0.01)); })
+        .then(function () { if (stop && stop()) return; top._live = 0; [].slice.call(top.childNodes).forEach(visit); });
+    }, Promise.resolve()).then(function () {
+      if (stop && stop()) return;
+      /* matuojama (visi matavimai prieš pirmą pakeitimą), po to kuriami taikiniai */
+      var cache = new Map(), meas = new Array(found.length);
+      return chunked(found, function (n, i) {
+        var m = meas[i] = {};
+        if (n.box) {
+          var br = n.box.getBoundingClientRect();
+          m.hp = Math.max(1, Math.round(br.width * (br.height || 0) / 10)); m.area = Math.round(br.width * br.height);
+          m.thin = br.height < 10; m.stat = m.thin && getComputedStyle(n.box).position === "static";
+        } else if (n.nodeType === 1) {
+          if (n.classList.contains("wbul")) return;
+          if (n.classList.contains("wline") || n.tagName === "HR") m.w = n.getBoundingClientRect().width;
+          else m.size = imageSize(n);
+        } else {
+          var parent = n.parentElement; m.mult = cache.get(parent);
+          if (m.mult === undefined) { m.mult = multiplier(parent, base); cache.set(parent, m.mult); }
+        }
+      }, prep(0.55, 0.8), stop).then(function () {
+        if (stop && stop()) return;
+        return chunked(found, function (n, i) {
+          var m = meas[i];
+          if (n.box) {
+            n.box.classList.add("wbox"); var bi = addItem(n.box, m.hp); bi.box = true; bi.area = m.area;
+            if (m.thin) { n.box.classList.add("wthin"); if (m.stat) n.box.style.position = "relative"; }      // plona juostelė: didesnis plotas pataikyti
+            return;
+          }
+          if (n.nodeType === 1) {
+            if (n.classList.contains("wbul")) { addItem(n, codes(n.textContent)).mark = graphemes(n.textContent); return; }      // „12.“ – trys simboliai, „•“ – vienas
+            if (n.classList.contains("wline")) { addItem(n, Math.max(1, Math.round(m.w))).len = Math.round(m.w); return; }
+            n.classList.add("wimg");
+            if (n.tagName === "HR") addItem(n, Math.max(1, Math.round(m.w))).len = Math.round(m.w);
+            else addItem(n, m.size.w * m.size.h).size = m.size;
+            return;
+          }
+          var parent = n.parentElement, mult = m.mult;
+          var frag = document.createDocumentFragment();
+          n.nodeValue.split(/(\s+)/).forEach(function (part) {
+            if (!part) return;
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+            words(part).forEach(function (word) {
+              var span = document.createElement("span");
+              span.className = "w"; span.textContent = word;
+              var it = addItem(span, Math.ceil(codes(word) * mult), mult); it.word = word;
+              frag.appendChild(span);
+            });
+          });
+          parent.replaceChild(frag, n);
+        }, prep(0.8, 0.98), stop);
       });
-      parent.replaceChild(frag, n);
+    }).then(function () {
+      if (stop && stop()) return;
+      finishCollect();
     });
-    /* kiek gyvų taikinių yra kiekviename rėmelyje (pastraipoje, lentelėje, antraštėje…): kai nebelieka nė vieno, dingsta ir pats rėmelis su linijomis bei fonu */
+  }
+  function finishCollect() {    /* kiek gyvų taikinių yra kiekviename rėmelyje (pastraipoje, lentelėje, antraštėje…): kai nebelieka nė vieno, dingsta ir pats rėmelis su linijomis bei fonu */
     items.forEach(function (it) { it.el.parentElement && eachBox(it.el, function (box) { box._live = 0; }); });
     items.forEach(function (it) { eachBox(it.el, function (box) { box._live++; }); });
     full = left;
@@ -2139,6 +2197,7 @@
   function eachBox(el, f) { for (var p = el.parentElement; p && p !== root; p = p.parentElement) f(p); }
   function resetPage() {
     var t = $("title"); t.hidden = false; t.removeAttribute("style"); t.classList.remove("dead", "folded"); body.classList.remove("dead");
+    body.style.visibility = "";
   }
   /* ---------- sutraukimas į viršų (nustatymas S.collapse) ----------
      Paslepiami tik visiškai ištrinti blokai: pastraipos, antraštės, sąrašų punktai (su ženklu ar numeriu), lentelių eilutės,
@@ -3056,18 +3115,25 @@
       while (html.firstChild) body.appendChild(document.adoptNode(html.firstChild));
       return mathify().then(function () { return imagesSized(lp); }).then(function () {
         if (my !== seq) return;
-        current = { title: t, name: page.name, url: page.url, done: false };
         (S.last || (S.last = {}))[S.lang] = t;          // šis straipsnis atsidarys ir perkrovus puslapį
         if (S.ended) delete S.ended[S.lang];
         if (window.matchMedia("(max-width: 900px)").matches) wrapWide();
         if (S.back && !(S.back.to === S.lang && S.back.tt === norm(t))) S.back = null;      // nuėjus prie kito straipsnio grįžimas pamirštamas
-        collect(); restore(t);
-        if (resetWant && resetWant === norm(t)) { resetWant = null; loading = false; undoProgress(); return; }
-        window.scrollTo(0, y || 0);
-        loading = false; drawLoad(); save(); render();
-        bonusAt = bonusSnap();          // nuo čia skaičiuojama, kurie bonusai pakils trinant šį straipsnį
+        /* straipsnis ruošiamas dalimis (žr. chunked), kad didelis nepakabintų puslapio; kol ruošiamas, jis paslėptas (matuoti galima ir paslėptam) */
+        body.style.visibility = "hidden"; lp.prepOn = true; lp.prep = 0;
+        return collect(lp, function () { return my !== seq; }).then(function () {
+          body.style.visibility = "";
+          if (my !== seq) return;
+          current = { title: t, name: page.name, url: page.url, done: false };
+          restore(t);
+          if (resetWant && resetWant === norm(t)) { resetWant = null; loading = false; undoProgress(); return; }
+          window.scrollTo(0, y || 0);
+          loading = false; drawLoad(); save(); render();
+          bonusAt = bonusSnap();          // nuo čia skaičiuojama, kurie bonusai pakils trinant šį straipsnį
+        });
       });
     }).catch(function (e) {
+      body.style.visibility = "";
       if (my !== seq) return;
       loading = false; drawLoad(); resetWant = null;
       if (resetSkip()) return;
