@@ -202,6 +202,8 @@
   #body .portable-infobox .pi-data { display:flex; gap:8px; padding:3px 4px; border-top:1px solid #eaecf0; }
   #body .portable-infobox .pi-data-label { flex:0 0 38%; margin:0; font-size:13px; font-weight:700; }
   #body .portable-infobox .pi-data-value { flex:1; min-width:0; }
+  /* <pre> blokai (pvz. Fandom „log“ įrašai): Fandom stiliai juos laužo eilutėmis, be to tekstas išeitų už ekrano */
+  #body pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box; }
   /* .article-table ir .fandom-table – Fandom duomenų lentelės: jų išvaizda aprašyta Fandom stiliuose, kurių žaidimas neįkelia */
   #body .wikitable, #body .article-table, #body .fandom-table { margin:12px 0; background:var(--soft); font-size:13px; }
   #body .wikitable th, #body .wikitable td, #body .article-table th, #body .article-table td, #body .fandom-table th, #body .fandom-table td { border:1px solid var(--line); padding:4px 8px; }
@@ -388,7 +390,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v133 · atnaujinta 2026-12-11 11:21</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v134 · atnaujinta 2026-12-11 12:43</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
