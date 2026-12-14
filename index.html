@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v148 · atnaujinta 2026-12-14 15:01</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v149 · atnaujinta 2026-12-14 15:05</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3046,13 +3046,24 @@
           day = mc + "-" + ("0" + (1 + Math.floor(Math.random() * days))).slice(-2);
           if (day > new Date(to).toISOString().slice(0, 10)) day = mc + "-01";
         }
+        /* paieška pirma per NCBI PMC (~0,4 s; Europe PMC paieška užtrunka 7–23 s), nepavykus – per Europe PMC */
+        var ncbi = function () {
+          var term = encodeURIComponent(day.replace(/-/g, "/") + '[pdat] AND "open access"[filter]'), base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pmc&retmode=json&term=" + term;
+          return getJson(base + "&retmax=" + (isMonth ? 1 : 100)).then(function (j) {
+            var hit = +((j.esearchresult || {}).count) || 0;
+            if (isMonth && hit > 0) return getJson(base + "&retmax=100&retstart=" + (Math.floor(Math.random() * Math.ceil(hit / 100)) * 100));
+            return j;
+          }).then(function (j) { return ((j.esearchresult || {}).idlist || []).map(function (x) { return "PMC" + x; }); });
+        };
         var q = epmcRange(day, day);
-        return epmcSearch(q, isMonth ? 1 : 100).then(function (j) {
-          var hit = j.hitCount || 0;
-          if (isMonth && hit > 0) return epmcSearch(q, 100, 1 + Math.floor(Math.random() * Math.ceil(hit / 100)));
-          return j;
-        }).then(function (j) {
-          var ids = ((j.resultList || {}).result || []).map(function (r) { return r.pmcid; }).filter(Boolean);
+        var epmc = function () {
+          return epmcSearch(q, isMonth ? 1 : 100).then(function (j) {
+            var hit = j.hitCount || 0;
+            if (isMonth && hit > 0) return epmcSearch(q, 100, 1 + Math.floor(Math.random() * Math.ceil(hit / 100)));
+            return j;
+          }).then(function (j) { return ((j.resultList || {}).result || []).map(function (r) { return r.pmcid; }).filter(Boolean); });
+        };
+        return ncbi().then(function (ids) { return ids.length ? ids : epmc(); }, function () { return epmc(); }).then(function (ids) {
           if (!ids.length && n < 4) return tryDay(n + 1);
           return shuffle(ids).slice(0, 20);
         });
