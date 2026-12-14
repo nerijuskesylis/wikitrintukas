@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v150 · atnaujinta 2026-12-14 15:26</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v151 · atnaujinta 2026-12-14 15:29</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3183,6 +3183,8 @@
       if (resetSkip()) return;
       if (e.missing && random) return siteRandom();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
       if (e.missing) {
+        var sp = started(); if (sp[norm(title)]) { delete sp[norm(title)]; save(); }          // pradėto straipsnio nebėra svetainėje: išmetamas iš sąrašo, kad nekliudytų
+        if (S.autoNext === true) { setTimeout(autoOpen, 0); return; }          // Auto: iškart kitas pradėtas
         body.innerHTML = '<div class="msg">Tokio straipsnio nėra.<br><small></small><br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
         body.querySelector("small").textContent = e.message; $("retry").onclick = randomArticle;
       } else failed(function () { load(title, random); }, e.quota);
