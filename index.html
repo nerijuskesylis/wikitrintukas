@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v145 · atnaujinta 2026-12-14 13:45</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v146 · atnaujinta 2026-12-14 13:52</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3731,6 +3731,9 @@
      Grąžina pridėtų pavadinimų sąrašą; klaidos atveju atmeta su e.names (jau pridėti) */
   function addArticles(l, n, onAdd) {
     var all = S.prog[l] || (S.prog[l] = {}), names = [], stalls = 0, ids2 = /^(devto|stackexchange|arxiv|standardebooks|europepmc)$/.test(projOf(l));
+    var room = Math.max(0, STARTED_MAX - Object.keys(all).length), want = Math.min(n, room);          // vienos kalbos riba – STARTED_MAX pradėtų: telpa tik tiek, kiek liko laisvų vietų (jau pradėti niekada netrinami)
+    if (!want) { var none = []; none.full = true; return Promise.resolve(none); }
+    names.limited = want < n;
     var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };          // lėtinimas: svetainės riboja užklausų dažnį (DEV – 429), todėl krauname po truputį
     function fresh(t) { return !isGone(t, l) && !all[norm(t, l)]; }
     /* wiki pavadinimas jau yra sąraše; DEV ir Stack Exchange – gaunamas atsisiuntus straipsnį (kartu patikrinama, ar jis yra) */
@@ -3751,7 +3754,7 @@
       if (onAdd) onAdd(names.length);
     }
     function more() {
-      if (names.length >= n || names.exhausted) return;
+      if (names.length >= want || names.exhausted) return;
       if (stalls > 8) throw new Error("rasta tik " + names.length + " iš " + n);          // nutraukiama tik kai keli ratai iš eilės nieko nepridėjo
       var before = names.length;
       /* maža Vikipedija, kurioje beveik viskas sunaikinta: atsitiktinė paieška likusių neberanda, todėl imamas visas puslapių sąrašas */
@@ -3762,7 +3765,7 @@
         var chain = Promise.resolve();
         ids.filter(fresh).forEach(function (id) {
           chain = chain.then(function () {
-            if (names.length >= n) return;
+            if (names.length >= want) return;
             return describe(id).then(function (p) { if (p && fresh(p.title)) add(p); });
           });
         });
@@ -3785,8 +3788,9 @@
     addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
     function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
     addArticles(l, n, function (k) { if (n > 1) setPlus(l, "…", "Pridedama: " + k + " / " + n); }).then(function (names) {
+      if (names.full) return finish("!", "Šioje kalboje jau yra " + STARTED_MAX + " pradėtų straipsnių (riba)", 6000);
       if (!names.length) return finish("!", "Nesunaikintų ir dar nepradėtų straipsnių nebėra", 6000);
-      finish("✔", (names.length === 1 ? "Pridėta: " + names[0] : "Pridėta straipsnių: " + names.length) + (names.length < n ? " (daugiau nebėra)" : ""), 5000);
+      finish("✔", (names.length === 1 ? "Pridėta: " + names[0] : "Pridėta straipsnių: " + names.length) + (names.exhausted && names.length < n ? " (daugiau nebėra)" : names.limited ? " (riba " + STARTED_MAX + " šiai kalbai)" : ""), 5000);
     }, function (e) {
       var names = e.names || [], why = e && e.quota ? "Stack Exchange šiandien daugiau užklausų neleidžia" : "Nepavyko: " + (e && e.message || "klaida");
       finish(names.length ? "✔" : "!", (names.length ? "Pridėta " + names.length + " iš " + n + ". " : "") + why, 6000);
@@ -3806,7 +3810,7 @@
     var level = shownLevel(scope), added = 0, fails = 0, lastErr = "";
     function pools() {
       var sc = scope === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return p !== "steam" || steamReady(); }) : [scope];
-      return sc.map(function (p) { return randomSites(p, level); }).filter(function (x) { return x.length; });
+      return sc.map(function (p) { return randomSites(p, level).filter(function (s) { return startedN(s) < STARTED_MAX; }); }).filter(function (x) { return x.length; });          // pilnos (50 pradėtų) svetainės praleidžiamos
     }
     function next() {
       if (added >= n) return;
