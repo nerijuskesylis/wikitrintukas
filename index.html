@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v143 · atnaujinta 2026-12-14 13:12</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v144 · atnaujinta 2026-12-14 13:28</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3750,10 +3750,14 @@
       if (onAdd) onAdd(names.length);
     }
     function more() {
-      if (names.length >= n) return;
+      if (names.length >= n || names.exhausted) return;
       if (stalls > 8) throw new Error("rasta tik " + names.length + " iš " + n);          // nutraukiama tik kai keli ratai iš eilės nieko nepridėjo
       var before = names.length;
-      return pause(ids2 ? 0 : 300).then(function () { return randomIds(l); }).then(function (ids) {
+      /* maža Vikipedija, kurioje beveik viskas sunaikinta: atsitiktinė paieška likusių neberanda, todėl imamas visas puslapių sąrašas */
+      var small = isMW(projOf(l)) && cnt(l) > 0 && cnt(l) <= SMALL, listed = small && (cnt(l) - played(l) - startedN(l) <= 300 || stalls >= 2);
+      var src = listed ? listAll(l).then(function (all) { var rest = all.filter(fresh); if (!rest.length) names.exhausted = true; return shuffle(rest).slice(0, 20); }) : pause(ids2 ? 0 : 300).then(function () { return randomIds(l); });
+      return src.then(function (ids) {
+        if (names.exhausted) return;
         var chain = Promise.resolve();
         ids.filter(fresh).forEach(function (id) {
           chain = chain.then(function () {
@@ -3762,7 +3766,7 @@
           });
         });
         return chain;
-      }).then(function () { stalls = names.length > before ? 0 : stalls + 1; }, function (e) {
+      }).then(function () { if (names.exhausted) return; stalls = names.length > before ? 0 : stalls + 1; }, function (e) {
         if (e && e.quota) throw e;
         stalls++; return pause(3000);          // sąrašo gavimo klaida: palaukiama ir bandoma dar kartą
       }).then(more);
@@ -3780,7 +3784,8 @@
     addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
     function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
     addArticles(l, n, function (k) { if (n > 1) setPlus(l, "…", "Pridedama: " + k + " / " + n); }).then(function (names) {
-      finish("✔", names.length === 1 ? "Pridėta: " + names[0] : "Pridėta straipsnių: " + names.length, 5000);
+      if (!names.length) return finish("!", "Nesunaikintų ir dar nepradėtų straipsnių nebėra", 6000);
+      finish("✔", (names.length === 1 ? "Pridėta: " + names[0] : "Pridėta straipsnių: " + names.length) + (names.length < n ? " (daugiau nebėra)" : ""), 5000);
     }, function (e) {
       var names = e.names || [], why = e && e.quota ? "Stack Exchange šiandien daugiau užklausų neleidžia" : "Nepavyko: " + (e && e.message || "klaida");
       finish(names.length ? "✔" : "!", (names.length ? "Pridėta " + names.length + " iš " + n + ". " : "") + why, 6000);
