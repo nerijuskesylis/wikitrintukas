@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v142 · atnaujinta 2026-12-14 13:08</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v143 · atnaujinta 2026-12-14 13:12</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3729,12 +3729,19 @@
   /* įrašo iki n atsitiktinių (nesunaikintų ir dar nepradėtų) vienos svetainės straipsnių į pradėtus; onAdd(k) – po kiekvieno pridėto.
      Grąžina pridėtų pavadinimų sąrašą; klaidos atveju atmeta su e.names (jau pridėti) */
   function addArticles(l, n, onAdd) {
-    var all = S.prog[l] || (S.prog[l] = {}), names = [], tries = 0, ids2 = /^(devto|stackexchange|arxiv|standardebooks|europepmc)$/.test(projOf(l));
+    var all = S.prog[l] || (S.prog[l] = {}), names = [], stalls = 0, ids2 = /^(devto|stackexchange|arxiv|standardebooks|europepmc)$/.test(projOf(l));
+    var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };          // lėtinimas: svetainės riboja užklausų dažnį (DEV – 429), todėl krauname po truputį
     function fresh(t) { return !isGone(t, l) && !all[norm(t, l)]; }
     /* wiki pavadinimas jau yra sąraše; DEV ir Stack Exchange – gaunamas atsisiuntus straipsnį (kartu patikrinama, ar jis yra) */
-    function describe(id) {
+    function describe(id, tr) {
       if (!ids2) return Promise.resolve({ title: id, name: id });
-      return fetchPage(l, id).then(function (p) { return { title: p.title, name: p.name }; }, function (e) { if (e && e.missing) return null; throw e; });
+      tr = tr || 0;
+      return pause(l.indexOf("devto") === 0 ? 800 : 350).then(function () { return fetchPage(l, id); }).then(function (p) { return { title: p.title, name: p.name }; }, function (e) {
+        if (e && e.missing) return null;
+        if (e && e.quota) throw e;
+        if (tr < 3) return pause(3000 * (tr + 1)).then(function () { return describe(id, tr + 1); });          // laikina klaida (pvz. 429): palaukiama ir bandoma iš naujo
+        return null;          // šis straipsnis praleidžiamas, imamas kitas
+      });
     }
     function add(p) {
       all[norm(p.title, l)] = { v: PROG_V, u: HP_V, t: p.title, n: p.name, r: [], d: [], pct: 0, ts: Date.now() + names.length };
@@ -3744,8 +3751,9 @@
     }
     function more() {
       if (names.length >= n) return;
-      if (tries++ > 3 + Math.ceil(n / 5)) throw new Error("rasta tik " + names.length + " iš " + n);
-      return randomIds(l).then(function (ids) {
+      if (stalls > 8) throw new Error("rasta tik " + names.length + " iš " + n);          // nutraukiama tik kai keli ratai iš eilės nieko nepridėjo
+      var before = names.length;
+      return pause(ids2 ? 0 : 300).then(function () { return randomIds(l); }).then(function (ids) {
         var chain = Promise.resolve();
         ids.filter(fresh).forEach(function (id) {
           chain = chain.then(function () {
@@ -3754,6 +3762,9 @@
           });
         });
         return chain;
+      }).then(function () { stalls = names.length > before ? 0 : stalls + 1; }, function (e) {
+        if (e && e.quota) throw e;
+        stalls++; return pause(3000);          // sąrašo gavimo klaida: palaukiama ir bandoma dar kartą
       }).then(more);
     }
     return Promise.resolve().then(more).then(function () { return names; }, function (e) {
