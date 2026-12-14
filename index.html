@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v147 · atnaujinta 2026-12-14 14:20</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v148 · atnaujinta 2026-12-14 15:01</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2975,11 +2975,18 @@
     if (p === "europepmc") {
       var pmc = String(id).trim().replace(/^.*?(PMC\d+).*$/i, "$1").toUpperCase();
       if (!/^PMC\d+$/.test(pmc)) return Promise.reject(missing());
-      return pull(EPMC + "/" + pmc + "/fullTextXML").then(function (r) {
-        if (r.status === 404) throw missing("Šio straipsnio pilno teksto nėra");
+      /* Europe PMC serveris tą patį tekstą atiduoda labai lėtai (15–60 s, kartais 500), todėl pirma bandoma NCBI PMC (tas pats JATS XML, ~1 s); nepavykus – Europe PMC */
+      var viaEpmc = function () {
+        return pull(EPMC + "/" + pmc + "/fullTextXML").then(function (r) {
+          if (r.status === 404) throw missing("Šio straipsnio pilno teksto nėra");
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.text();
+        }).then(function (txt) { return jatsPage(pmc, txt); });
+      };
+      return pull("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&retmode=xml&id=" + pmc.slice(3)).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.text();
-      }).then(function (txt) { return jatsPage(pmc, txt); });
+      }).then(function (txt) { return jatsPage(pmc, txt); }).catch(function () { return viaEpmc(); });
     }
     if (p === "standardebooks") {
       var m = /^(?:https?:\/\/(?:www\.)?standardebooks\.org\/ebooks\/)?([a-z0-9\-]+\/[a-z0-9\-]+)(?:\/[^#]*)?(?:#([a-z0-9\-]+))?$/i.exec(String(id).trim());
