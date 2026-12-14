@@ -136,6 +136,9 @@
   .rbox.cur { background:#eaf3ff; }
   .rbtn { display:block; width:100%; text-align:left; background:#fff; line-height:1.35; white-space:normal !important; }
   .rbtn small { display:block; font-weight:400; font-size:11px; color:var(--mute); }
+  .rplus { display:flex; align-items:center; gap:6px; margin-top:8px; }
+  .rplus .rlab { flex:none; font-size:11px; color:var(--mute); }
+  .rplus .lnote { flex:1; min-width:0; }
   .rlevels { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
   .rlevels button { padding:2px 9px; border:1px solid var(--line); border-radius:10px; font-size:11px; font-weight:700; line-height:18px; }
   .rlevels button.diff { border-color:transparent; }
@@ -392,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v140 · atnaujinta 2026-12-14 12:56</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v141 · atnaujinta 2026-12-14 13:00</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3646,6 +3649,18 @@
       levels.appendChild(b);
     });
     box.appendChild(main); box.appendChild(levels);
+    var key = "rand:" + scope, add = document.createElement("div"), lab = document.createElement("span"), many = document.createElement("input"), plus = document.createElement("span"), note = document.createElement("span");
+    add.className = "rplus"; add.dataset.scope = scope;
+    lab.className = "rlab"; lab.textContent = "Į pradėtus:";
+    many.type = "number"; many.className = "lcount"; many.min = 1; many.max = STARTED_MAX; many.step = 1; many.value = addCount[key] || 1;
+    many.title = "Kiek atsitiktinių straipsnių pridėti į pradėtus (1–" + STARTED_MAX + "), kiekvieną iš atsitiktinės " + (scope === "all" ? "svetainės" : "kalbos ar temos"); many.setAttribute("aria-label", many.title);
+    many.oninput = function () { addCount[key] = many.value; };
+    many.onkeydown = function (ev) { if (ev.key !== "Escape") ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); addStartedRandom(scope); } };
+    many.onclick = many.onmousedown = many.onfocus = function (ev) { ev.stopPropagation(); };
+    plus.className = "lplus"; plus.textContent = addMark[key] || "+"; plus.setAttribute("role", "button"); plus.title = many.title;
+    plus.onclick = function (ev) { ev.stopPropagation(); addStartedRandom(scope); };
+    note.className = "lnote"; note.textContent = addNote[key] || "";
+    add.appendChild(lab); add.appendChild(many); add.appendChild(plus); add.appendChild(note); box.appendChild(add);
     return box;
   }
   /* sunkumo mygtukai tik pažymi sunkumą; jei Random jau įjungtas, naujas sunkumas galios kitai užduočiai */
@@ -3707,13 +3722,10 @@
     row.querySelector(".lplus").textContent = mark || "+"; row.querySelector(".lnote").textContent = note || "";
   }
   /* įrašo n atsitiktinių (nesunaikintų ir dar nepradėtų) straipsnių; n – iš skaičiaus laukelio prie „+“, daugiausia STARTED_MAX (tiek telpa į sąrašą) */
-  function addStarted(l) {
-    if (addBusy[l]) return;
-    var n = Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[l]) || 1)); addCount[l] = n;
-    var box = document.querySelector('#langList .lrow[data-code="' + l + '"] .lcount'); if (box) box.value = n;
-    addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
+  /* įrašo iki n atsitiktinių (nesunaikintų ir dar nepradėtų) vienos svetainės straipsnių į pradėtus; onAdd(k) – po kiekvieno pridėto.
+     Grąžina pridėtų pavadinimų sąrašą; klaidos atveju atmeta su e.names (jau pridėti) */
+  function addArticles(l, n, onAdd) {
     var all = S.prog[l] || (S.prog[l] = {}), names = [], tries = 0, ids2 = /^(devto|stackexchange|arxiv|standardebooks|europepmc)$/.test(projOf(l));
-    function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
     function fresh(t) { return !isGone(t, l) && !all[norm(t, l)]; }
     /* wiki pavadinimas jau yra sąraše; DEV ir Stack Exchange – gaunamas atsisiuntus straipsnį (kartu patikrinama, ar jis yra) */
     function describe(id) {
@@ -3724,7 +3736,7 @@
       all[norm(p.title, l)] = { v: PROG_V, u: HP_V, t: p.title, n: p.name, r: [], d: [], pct: 0, ts: Date.now() + names.length };
       names.push(p.name);
       Object.keys(all).sort(function (a, b) { return all[b].ts - all[a].ts; }).slice(STARTED_MAX).forEach(function (k) { delete all[k]; });
-      if (n > 1) setPlus(l, "…", "Pridedama: " + names.length + " / " + n);
+      if (onAdd) onAdd(names.length);
     }
     function more() {
       if (names.length >= n) return;
@@ -3740,12 +3752,57 @@
         return chain;
       }).then(more);
     }
-    Promise.resolve().then(more).then(function () {
+    return Promise.resolve().then(more).then(function () { return names; }, function (e) {
+      if (!e || typeof e !== "object") e = new Error(String(e || "klaida"));
+      e.names = names; throw e;
+    });
+  }
+  /* „+“ prie svetainės: n atsitiktinių jos straipsnių; n – iš skaičiaus laukelio, daugiausia STARTED_MAX (tiek telpa į sąrašą) */
+  function addStarted(l) {
+    if (addBusy[l]) return;
+    var n = Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[l]) || 1)); addCount[l] = n;
+    var box = document.querySelector('#langList .lrow[data-code="' + l + '"] .lcount'); if (box) box.value = n;
+    addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
+    function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
+    addArticles(l, n, function (k) { if (n > 1) setPlus(l, "…", "Pridedama: " + k + " / " + n); }).then(function (names) {
       finish("✔", names.length === 1 ? "Pridėta: " + names[0] : "Pridėta straipsnių: " + names.length, 5000);
     }, function (e) {
-      var why = e && e.quota ? "Stack Exchange šiandien daugiau užklausų neleidžia" : "Nepavyko: " + (e && e.message || "klaida");
+      var names = e.names || [], why = e && e.quota ? "Stack Exchange šiandien daugiau užklausų neleidžia" : "Nepavyko: " + (e && e.message || "klaida");
       finish(names.length ? "✔" : "!", (names.length ? "Pridėta " + names.length + " iš " + n + ". " : "") + why, 6000);
     });
+  }
+  /* „+“ prie Random (visų šaltinių ar vieno šaltinio): kiekvienas iš n straipsnių imamas iš atsitiktinės to šaltinio kalbos ar temos (pagal pasirinktą sunkumą) */
+  function setRandPlus(scope, mark, note) {
+    var key = "rand:" + scope; addMark[key] = mark; addNote[key] = note;
+    [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"]'), function (r) { r.querySelector(".lplus").textContent = mark || "+"; r.querySelector(".lnote").textContent = note || ""; });
+  }
+  function addStartedRandom(scope) {
+    var key = "rand:" + scope;
+    if (addBusy[key]) return;
+    var n = Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[key]) || 1)); addCount[key] = n;
+    [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"] .lcount'), function (b) { b.value = n; });
+    addBusy[key] = true; setRandPlus(scope, "…", "Pridedama: 0 / " + n);
+    var level = shownLevel(scope), added = 0, fails = 0, lastErr = "";
+    function pools() {
+      var sc = scope === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return p !== "steam" || steamReady(); }) : [scope];
+      return sc.map(function (p) { return randomSites(p, level); }).filter(function (x) { return x.length; });
+    }
+    function next() {
+      if (added >= n) return;
+      if (fails >= 3 + n) throw new Error(lastErr || "per daug nesėkmių");
+      var ps = pools(); if (!ps.length) throw new Error("tokio sunkumo svetainių nėra");
+      var site = anyOf(anyOf(ps));
+      return addArticles(site, 1).then(function (names) {
+        added += names.length; if (!names.length) fails++;
+        setRandPlus(scope, "…", "Pridedama: " + added + " / " + n);
+      }, function (e) { fails++; lastErr = e && e.message || ""; }).then(next);
+    }
+    function finish(mark, note, ms) {
+      addBusy[key] = false; save(); langSig = ""; buildLangs(); buildProj(); setRandPlus(scope, mark, note);
+      setTimeout(function () { if (addMark[key] === mark) setRandPlus(scope, "", ""); }, ms);
+    }
+    Promise.resolve().then(next).then(function () { finish("✔", "Pridėta straipsnių: " + added, 5000); },
+      function (e) { finish(added ? "✔" : "!", (added ? "Pridėta " + added + " iš " + n + ". " : "") + "Nepavyko: " + (e && e.message || "klaida"), 6000); });
   }
   function openLangs(open) {
     $("langPanel").hidden = !open; $("lang").setAttribute("aria-expanded", open);
