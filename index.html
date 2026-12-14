@@ -261,7 +261,9 @@
   @media (min-width: 901px) { #started button .sreset { display:inline-block; } }          /* „Atstatyti“ – tik kompiuterio versijoje; telefone – ilgas palaikymas */
   #started button .askbox { display:none; }
   #startedBox h5 { display:flex; align-items:center; gap:8px; }
-  #resetAll { margin-left:auto; padding:2px 8px; font-size:11px; font-weight:600; text-transform:none; letter-spacing:0; color:#b32424; }
+  #autoNext { margin-left:auto; padding:2px 8px; font-size:11px; font-weight:600; text-transform:none; letter-spacing:0; }
+  #autoNext.on { background:#14866d; color:#fff; border-color:#14866d; }
+  #resetAll { margin-left:0; padding:2px 8px; font-size:11px; font-weight:600; text-transform:none; letter-spacing:0; color:#b32424; }
   #resetAsk { margin:0 0 8px; padding:8px; border:1px solid #f0b4b4; border-radius:4px; background:#fff5f5; font-size:12px; line-height:1.4; }
   #resetAsk[hidden] { display:none; }
   #resetAsk .row { display:flex; gap:6px; margin-top:6px; }
@@ -390,7 +392,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v139 · atnaujinta 2026-12-14 12:48</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v140 · atnaujinta 2026-12-14 12:56</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -459,11 +461,6 @@
         <label><input type="checkbox" id="holdBoost"> ✋ Pagreitinimas laikant paspaudus</label>
         <div class="sub">Kol laikai nuspaudęs pelę ar pirštą (ne ant mygtukų), trintukai trina ×2 greičiau, o sukauptas laikas neeikvojamas. Jei kartu įjungtas „Naudoti ×2 laiką“, bendras greitis lieka toks, koks pasirinktas, bet iš sukaupto laiko eikvojama tik trūkstama dalis (greitis − 2): ×10 – kaip ×8, ×4 – kaip ×2, o ×2 ar mažiau – laikas visai neeikvojamas. Už sunaikintus straipsnius laikas kaupiasi kaip įprasta.</div>
       </fieldset>
-      <fieldset id="autoSet">
-        <legend>Automatinis kitas straipsnis</legend>
-        <label><input type="checkbox" id="autoNext"> ⏭ Automatiškai pradėti kitą straipsnį</label>
-        <div class="sub">Ištrynus paskutinį straipsnio simbolį, iškart atidaromas kitas (kaip paspaudus „Kitas straipsnis“ ar „Kita atsitiktinė užduotis“), o sunaikinimo langas nerodomas. Kol ši funkcija įjungta, už sunaikintus straipsnius greičio ×2 laiko sekundžių negaunama. Pinigų premija išlieka. Kai pagal pasirinktą kalbą ar temą straipsnių nebelieka, parodomas pranešimas.</div>
-      </fieldset>
       <fieldset id="soundSet">
         <legend>Garsas</legend>
         <label><input type="checkbox" id="soundOn"> 🔔 Garsas sunaikinus straipsnį</label> <button type="button" id="soundTest">▶ Išklausyti</button>
@@ -506,7 +503,7 @@
       <div class="sub" id="ghTime" hidden></div>
     </div>
     <div class="box" id="shopBox"><h5>Patobulinimai</h5><div id="shop"></div></div>
-    <div class="box" id="startedBox" hidden><h5>Pradėti straipsniai (<span id="startedN">0</span>)<button type="button" id="resetAll" title="Atstatyti visus pradėtus straipsnius: nuimti jų ištrintą progresą, taškus ir bonusus">🗑 Ištrinti visus</button></h5><div id="resetAsk" hidden></div><div id="started"></div></div>
+    <div class="box" id="startedBox" hidden><h5>Pradėti straipsniai (<span id="startedN">0</span>)<button type="button" id="autoNext" title="Automatiškai tęsti tik pradėtus straipsnius: ištrynus straipsnį iškart atidaromas kitas pradėtas (be sunaikinimo lango), o ×2 laiko sekundžių negaunama">⏭ Auto</button><button type="button" id="resetAll" title="Atstatyti visus pradėtus straipsnius: nuimti jų ištrintą progresą, taškus ir bonusus">🗑 Ištrinti visus</button></h5><div id="resetAsk" hidden></div><div id="started"></div></div>
     <div class="box">
       <button id="statsToggle" type="button" aria-controls="stats"></button>
       <div id="stats" hidden>
@@ -2596,13 +2593,16 @@
     if (!auto) showEnded(S.ended[S.lang], back);
     render(); showStats();
     doneSound();
-    /* automatinis kitas straipsnis: iškart po paskutinio simbolio; atidedama iki dabartinio žingsnio pabaigos (trynimas dar nesibaigęs) */
+    /* automatinis režimas: iškart po paskutinio simbolio atidaromas kitas PRADĖTAS straipsnis (pirma šios kalbos); atidedama iki dabartinio žingsnio pabaigos */
     if (auto) {
       var done = current;
       clearTimeout(autoTimer);
       autoTimer = setTimeout(function () {
         if (S.autoNext !== true || current !== done || !current.done || loading) return;
-        if (randomOn()) randomArticle(); else nextSame();
+        var more = startedToContinue();
+        if (!more.length) return showNoStarted();
+        if (more[0].lang !== S.lang) switchLang(more[0].lang);
+        load(more[0].p.t);
       }, 0);
     }
   }
@@ -3267,6 +3267,12 @@
       for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = rest[i]; rest[i] = rest[j]; rest[j] = x; }
       queue = rest.slice(0, 20); emptyRounds = 0; load(queue.shift(), true);
     }).catch(function () { if (my !== seq) return; loading = false; failed(randomArticle); });
+  }
+  function showNoStarted() {
+    snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
+    resetPage(); $("title").textContent = "";
+    body.innerHTML = '<div class="msg"><b>Pradėtų straipsnių nebėra.</b><br>Automatinis režimas tęsia tik pradėtus straipsnius. Pradėk naują straipsnį ar išjunk „⏭ Auto“ sąraše „Pradėti straipsniai“.</div>';
+    window.scrollTo(0, 0); render();
   }
   function showAllGone() {
     snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
@@ -4484,8 +4490,9 @@
   $("boostMult").onchange = function () { S.boostMult = +this.value; save(); showBoost(); render(); };
   $("holdBoost").checked = S.holdBoost === true;
   $("holdBoost").onchange = function () { S.holdBoost = this.checked; save(); showBoost(); };
-  $("autoNext").checked = S.autoNext === true;
-  $("autoNext").onchange = function () { S.autoNext = this.checked; save(); };
+  $("autoNext").classList.toggle("on", S.autoNext === true);
+  $("autoNext").setAttribute("aria-pressed", S.autoNext === true ? "true" : "false");
+  $("autoNext").onclick = function () { S.autoNext = S.autoNext !== true; this.classList.toggle("on", S.autoNext); this.setAttribute("aria-pressed", S.autoNext ? "true" : "false"); save(); };
   $("boostTop").onchange = function () { setBoostOn(this.checked); };
   $("startedBars").checked = S.startedBars !== false;          // pagal nutylėjimą įjungta
   function applyBars(on) { $("startedBox").classList.toggle("bars", on); $("now").classList.toggle("bars", on); }
