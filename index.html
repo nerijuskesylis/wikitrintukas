@@ -390,7 +390,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v136 · atnaujinta 2026-12-11 14:35</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v137 · atnaujinta 2026-12-14 10:24</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -574,7 +574,7 @@
       if (it && it.hp < it.max) d.push([i, it.max - it.hp]);
     }
     var all = started();
-    all[norm(current.title)] = { v: PROG_V, u: HP_V, t: current.title, n: current.name, r: r, d: d, pct: (1 - left / full) * 100, ts: Date.now() };
+    all[norm(current.title)] = { v: PROG_V, u: HP_V, t: current.title, n: current.name, r: r, d: d, pct: (1 - left / full) * 100, b: Math.round(current.bst || 0), ts: Date.now() };
     Object.keys(all).sort(function (a, b) { return all[b].ts - all[a].ts; }).slice(STARTED_MAX).forEach(function (k) { delete all[k]; });
     dirty = false;
   }
@@ -582,6 +582,7 @@
   function restore(title) {
     var p = started()[norm(title)];
     if (!p) return;
+    if (current && p.b > 0) current.bst = p.b;          // kiek gyvybių jau pašalinta naudojant sukauptą laiką
     p.r.forEach(function (x) { for (var i = x[0]; i <= x[1] && i < items.length; i++) left -= hit(i, items[i].hp); });
     /* senesniame įraše žala išsaugota ankstesnėmis gyvybėmis, todėl atkuriama ta pati ištrinta dalis */
     p.d.forEach(function (x) {
@@ -2453,7 +2454,10 @@
     return d;
   }
 
-  function gain(d) { if (d > 0) { S.money += d; S.total += d; left -= d; if (left <= 0) finished(); } }
+  /* gyvybės, pašalintos naudojant SUKAUPTĄ bonuso laiką (current.bst): už jas ×2 laiko sekundžių straipsnio pabaigoje neduodama.
+     boostRatio – kokia šio žingsnio dalis praėjo naudojant sukauptą laiką (nustato step) */
+  var boostRatio = 0;
+  function gain(d) { if (d > 0) { S.money += d; S.total += d; left -= d; if (boostRatio > 0 && current) current.bst = (current.bst || 0) + d * boostRatio; if (left <= 0) finished(); } }
 
   /* kitas trintukų taikinys pagal nustatymuose pasirinktą tvarką: nuo viršaus, nuo apačios arba atsitiktinis.
      Atsitiktinis laikomas daugiausia RANDOM_MS (nuotrauka, t. y. pikseliai, – RANDOM_IMG_MS): jei per tiek neištrinamas, traukiama iš naujo.
@@ -2573,7 +2577,7 @@
     if (!current || current.done) return;
     current.done = true; left = 0;
     S.destroyed++; if (S.q) S.q.nf++; markGone(current.title); delete started()[norm(current.title)];
-    var r = reward(full), boost = full / BOOST_PER;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos
+    var r = reward(full), boost = Math.max(0, full - (current.bst || 0)) / BOOST_PER;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos ir be tų, kurios pašalintos naudojant sukauptą laiką
     S.money += r.lang + r.total + r.count;
     S.boost = (S.boost || 0) + boost;
     if (S.q) { S.q.pr += r.lang + r.total + r.count; S.q.be += boost; }
@@ -4362,13 +4366,14 @@
          (×2 – po sekundę per sekundę, ×10 – po 5), todėl didesnis greitis sukauptą laiką išnaudoja greičiau */
       var m = boostMult(), hold = holdFast(), extra = hold ? (HOLD_MULT - 1) * dt : 0;
       /* laikant paspaudus ×2 duoda paspaudimas, o iš sukaupto laiko imama tik trūkstama dalis (m − 2): ×10 – kaip ×8, ×4 – kaip ×2, ×2 ar mažiau – nieko */
-      var part = hold ? m - HOLD_MULT : m;
+      var part = hold ? m - HOLD_MULT : m, ratio = 0;
       if (boostOn() && (hold ? part > 0 : m > 1) && perSec() > 0 && (S.boost || 0) > 0) {
         var rate = part / 2, a = Math.min(dt, S.boost / rate);          // kiek tikro laiko pakanka sukaupto laiko
-        if (a > 0) { var used = Math.min(S.boost, a * rate); S.boost -= used; if (S.q) S.q.bu += used; extra += (hold ? part : m - 1) * a; }
+        if (a > 0) { var used = Math.min(S.boost, a * rate); S.boost -= used; if (S.q) S.q.bu += used; extra += (hold ? part : m - 1) * a; ratio = dt > 0 ? a / dt : 1; }
       }
       acc += perSec() * (dt + extra);
-      acc = eraseNext(acc).rest;
+      boostRatio = ratio;
+      try { acc = eraseNext(acc).rest; } finally { boostRatio = 0; }
       var w = S.scroll && !document.hidden && now - lastScroll > 700 && workerItem();          // „Sekti trintuką“: puslapis slenka paskui darbininkus
       if (w) {
         var y = w.el.getBoundingClientRect().top;
