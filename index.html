@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v141 · atnaujinta 2026-12-14 13:00</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v142 · atnaujinta 2026-12-14 13:08</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2602,10 +2602,7 @@
       clearTimeout(autoTimer);
       autoTimer = setTimeout(function () {
         if (S.autoNext !== true || current !== done || !current.done || loading) return;
-        var more = startedToContinue();
-        if (!more.length) return showNoStarted();
-        if (more[0].lang !== S.lang) switchLang(more[0].lang);
-        load(more[0].p.t);
+        autoOpen();
       }, 0);
     }
   }
@@ -3270,6 +3267,13 @@
       for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = rest[i]; rest[i] = rest[j]; rest[j] = x; }
       queue = rest.slice(0, 20); emptyRounds = 0; load(queue.shift(), true);
     }).catch(function () { if (my !== seq) return; loading = false; failed(randomArticle); });
+  }
+  /* atidaro kitą pradėtą straipsnį (pirma šios kalbos) arba parodo, kad jų nebėra */
+  function autoOpen() {
+    var more = startedToContinue();
+    if (!more.length) return showNoStarted();
+    if (more[0].lang !== S.lang) switchLang(more[0].lang);
+    load(more[0].p.t);
   }
   function showNoStarted() {
     snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
@@ -4549,7 +4553,9 @@
   $("holdBoost").onchange = function () { S.holdBoost = this.checked; save(); showBoost(); };
   $("autoNext").classList.toggle("on", S.autoNext === true);
   $("autoNext").setAttribute("aria-pressed", S.autoNext === true ? "true" : "false");
-  $("autoNext").onclick = function () { S.autoNext = S.autoNext !== true; this.classList.toggle("on", S.autoNext); this.setAttribute("aria-pressed", S.autoNext ? "true" : "false"); save(); };
+  $("autoNext").onclick = function () { S.autoNext = S.autoNext !== true; this.classList.toggle("on", S.autoNext); this.setAttribute("aria-pressed", S.autoNext ? "true" : "false"); save();
+    if (S.autoNext && !loading && (!current || current.done)) { openDrawer(false); autoOpen(); }          // trinamas straipsnis nevyksta: iškart pradedamas kitas pradėtas
+  };
   $("boostTop").onchange = function () { setBoostOn(this.checked); };
   $("startedBars").checked = S.startedBars !== false;          // pagal nutylėjimą įjungta
   function applyBars(on) { $("startedBox").classList.toggle("bars", on); $("now").classList.toggle("bars", on); }
