@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v144 · atnaujinta 2026-12-14 13:28</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v145 · atnaujinta 2026-12-14 13:45</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3276,9 +3276,10 @@
     load(more[0].p.t);
   }
   function showNoStarted() {
+    S.autoNext = false; save(); $("autoNext").classList.remove("on"); $("autoNext").setAttribute("aria-pressed", "false");          // pradėti straipsniai baigėsi: Auto išsijungia pats
     snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "";
-    body.innerHTML = '<div class="msg"><b>Pradėtų straipsnių nebėra.</b><br>Automatinis režimas tęsia tik pradėtus straipsnius. Pradėk naują straipsnį ar išjunk „⏭ Auto“ sąraše „Pradėti straipsniai“.</div>';
+    body.innerHTML = '<div class="msg"><b>Pradėtų straipsnių nebėra.</b><br>Automatinis režimas išjungtas. Pridėk straipsnių į pradėtus (ar pasirink straipsnį) ir vėl įjunk „⏭ Auto“ sąraše „Pradėti straipsniai“.</div>';
     window.scrollTo(0, 0); render();
   }
   function showAllGone() {
