@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v152 · atnaujinta 2026-12-15 08:57</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v153 · atnaujinta 2026-12-15 09:48</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -734,7 +734,9 @@
       return;
     }
     if (document.querySelector("#started .ask")) return;          // kol klausiama „Ar tikrai?“, sąrašas nepersidėlioja (atnaujinamas vėliau)
-    startedSig = sig; startedBtn = []; if (sTip) sTip.hidden = true; $("startedN").textContent = list.length; $("startBtn").hidden = !list.length; $("startBtn").querySelector("b").textContent = list.length; $("startedBox").hidden = !list.length; $("started").textContent = "";
+    startedSig = sig; startedBtn = []; if (sTip) sTip.hidden = true; $("startedN").textContent = list.length; $("startBtn").hidden = !list.length; $("startBtn").querySelector("b").textContent = list.length; $("startedBox").hidden = !list.length;
+    var keepList = $("started").scrollTop, keepSide = $("side").scrollTop;          // sąrašo perpiešimas neturi nušokti į viršų
+    $("started").textContent = "";
     buildLangs();          // pasikeitė pradėtų skaičius – atnaujinamas ir kalbų sąrašas
     list.forEach(function (x) {
       var b = document.createElement("button"), n = document.createElement("span"), lg = document.createElement("em");
@@ -766,6 +768,7 @@
       };
       $("started").appendChild(b);
     });
+    $("started").scrollTop = keepList; $("side").scrollTop = keepSide;
   }
   /* sunaikinti straipsniai (atskirai kiekvienai kalbai): jie nebesikartoja ir atrodo ištrinti */
   if (!S.gone) S.gone = {};
@@ -4557,7 +4560,7 @@
 
   /* telefone skydelis yra juosta apačioje, kurią galima išskleisti */
   function openDrawer(open) {
-    $("side").classList.toggle("open", open); $("side").scrollTop = 0;
+    $("side").classList.toggle("open", open); if (open) $("side").scrollTop = 0;          // uždarant (pvz. pasirinkus pradėtą straipsnį) slinkties vieta nekeičiama
     $("more").textContent = open ? "▼ Suskleisti" : "▲";
     $("more").setAttribute("aria-expanded", open); $("more").setAttribute("aria-label", open ? "Suskleisti" : "Rodyti daugiau");
   }
