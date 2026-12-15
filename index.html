@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v155 · atnaujinta 2026-12-15 10:19</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v156 · atnaujinta 2026-12-15 10:35</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3733,7 +3733,7 @@
     name.appendChild(el("span", "", langName(l))); name.appendChild(difficulty(l));
     var plus = el("span", "lplus", addMark[l[0]] || "+"), note = el("span", "lnote", addNote[l[0]] || "");
     var many = el("select", "lcount");          // kiek straipsnių pridėti (pagal nutylėjimą 1)
-    fillCounts(many, addCount[l[0]]);
+    fillCounts(many, addCount[l[0]], n - g);
     many.title = "Kiek atsitiktinių straipsnių pridėti į pradėtus (1–" + STARTED_MAX + ")"; many.setAttribute("aria-label", many.title);
     many.oninput = function () { addCount[l[0]] = many.value; };
     many.onkeydown = function (ev) { if (ev.key !== "Escape") ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); addStarted(l[0]); } };
@@ -3756,9 +3756,11 @@
   /* „+“ prie svetainės: vienas atsitiktinis jos straipsnis įrašomas į „Pradėti straipsniai“ (be gyvybių nuėmimo), neatidarant jo.
      Praleidžiami jau sunaikinti ir jau pradėti; DEV ir Stack Exchange pavadinimas gaunamas atsisiuntus straipsnį. */
   var addMark = {}, addNote = {}, addBusy = {}, addCount = {};
-  function fillCounts(sel, cur) {          // kiekio pasirinkimas iš sąrašo: 1, 5, 10, 20, 50, 100
-    [1, 5, 10, 20, 50, 100].forEach(function (v) { if (v <= STARTED_MAX) { var o = document.createElement("option"); o.value = o.textContent = v; sel.appendChild(o); } });
-    sel.value = cur || 1; if (sel.value !== String(cur || 1)) sel.value = 1;
+  function fillCounts(sel, cur, avail) {          // kiekio pasirinkimas iš sąrašo: 1, 5, 10, 20, 50, 100; didžiausias – tiek, kiek straipsnių yra (avail), bet ne daugiau už ribą
+    var top = avail > 0 ? Math.max(1, Math.min(STARTED_MAX, avail)) : STARTED_MAX, vals = [1, 5, 10, 20, 50, 100].filter(function (v) { return v < top; });
+    vals.push(top);
+    vals.forEach(function (v) { var o = document.createElement("option"); o.value = o.textContent = v; sel.appendChild(o); });
+    sel.value = Math.min(cur || 1, top); if (sel.value !== String(Math.min(cur || 1, top))) sel.value = 1;
   }
   function setPlus(code, mark, note) {
     addMark[code] = mark; addNote[code] = note;
