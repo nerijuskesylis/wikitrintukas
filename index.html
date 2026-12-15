@@ -109,14 +109,14 @@
   .lplus { flex:none; min-width:24px; height:24px; padding:0 4px; box-sizing:border-box; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--link); font-size:15px; font-weight:700; line-height:22px; text-align:center; cursor:pointer; }
   .lplus:hover { background:var(--link); color:#fff; }
   /* kiek straipsnių pridėti (prieš „+“) */
-  .lcount { flex:none; width:44px; height:24px; box-sizing:border-box; padding:0 2px 0 6px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--text); font:inherit; font-size:12px; text-align:center; }
+  .lcount { flex:none; width:56px; height:24px; box-sizing:border-box; padding:0 2px 0 6px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--text); font:inherit; font-size:12px; text-align:center; }
   #langList .lrow.full .lcount { border-color:#fff; }
   #langList .lrow { cursor:pointer; }
   #langList .lrow:focus-visible { outline:2px solid var(--link); outline-offset:-2px; }
   .lnote { display:block; font-size:11px; color:#14663a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lnote:empty { display:none; }
   #langList .lrow.full .lnote { color:#fff; }
-  @media (max-width: 900px) { .lplus { min-width:32px; height:32px; border-radius:16px; line-height:30px; font-size:18px; } .lcount { width:52px; height:32px; font-size:16px; } }
+  @media (max-width: 900px) { .lplus { min-width:32px; height:32px; border-radius:16px; line-height:30px; font-size:18px; } .lcount { width:64px; height:32px; font-size:16px; } }
   /* šaltinio pasirinkimas: Vikipedija, Vikišaltiniai, Fandom… */
   #projBox { position:relative; min-width:120px; flex:0 0 auto; }
   #langBox { min-width:140px; }
@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v154 · atnaujinta 2026-12-15 10:17</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v155 · atnaujinta 2026-12-15 10:19</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3690,10 +3690,10 @@
       levels.appendChild(b);
     });
     box.appendChild(main); box.appendChild(levels);
-    var key = "rand:" + scope, add = document.createElement("div"), lab = document.createElement("span"), many = document.createElement("input"), plus = document.createElement("span"), note = document.createElement("span");
+    var key = "rand:" + scope, add = document.createElement("div"), lab = document.createElement("span"), many = document.createElement("select"), plus = document.createElement("span"), note = document.createElement("span");
     add.className = "rplus"; add.dataset.scope = scope;
     lab.className = "rlab"; lab.textContent = "Į pradėtus:";
-    many.type = "number"; many.className = "lcount"; many.min = 1; many.max = STARTED_MAX; many.step = 1; many.value = addCount[key] || 1;
+    many.className = "lcount"; fillCounts(many, addCount[key]);
     many.title = "Kiek atsitiktinių straipsnių pridėti į pradėtus (1–" + STARTED_MAX + "), kiekvieną iš atsitiktinės " + (scope === "all" ? "svetainės" : "kalbos ar temos"); many.setAttribute("aria-label", many.title);
     many.oninput = function () { addCount[key] = many.value; };
     many.onkeydown = function (ev) { if (ev.key !== "Escape") ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); addStartedRandom(scope); } };
@@ -3732,8 +3732,8 @@
     var name = el("span", "lname"), info = el("span", "linfo"), bar = el("span", "lbar"), fill = el("i");
     name.appendChild(el("span", "", langName(l))); name.appendChild(difficulty(l));
     var plus = el("span", "lplus", addMark[l[0]] || "+"), note = el("span", "lnote", addNote[l[0]] || "");
-    var many = el("input", "lcount");          // kiek straipsnių pridėti (pagal nutylėjimą 1)
-    many.type = "number"; many.min = 1; many.max = STARTED_MAX; many.step = 1; many.value = addCount[l[0]] || 1;
+    var many = el("select", "lcount");          // kiek straipsnių pridėti (pagal nutylėjimą 1)
+    fillCounts(many, addCount[l[0]]);
     many.title = "Kiek atsitiktinių straipsnių pridėti į pradėtus (1–" + STARTED_MAX + ")"; many.setAttribute("aria-label", many.title);
     many.oninput = function () { addCount[l[0]] = many.value; };
     many.onkeydown = function (ev) { if (ev.key !== "Escape") ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); addStarted(l[0]); } };
@@ -3756,6 +3756,10 @@
   /* „+“ prie svetainės: vienas atsitiktinis jos straipsnis įrašomas į „Pradėti straipsniai“ (be gyvybių nuėmimo), neatidarant jo.
      Praleidžiami jau sunaikinti ir jau pradėti; DEV ir Stack Exchange pavadinimas gaunamas atsisiuntus straipsnį. */
   var addMark = {}, addNote = {}, addBusy = {}, addCount = {};
+  function fillCounts(sel, cur) {          // kiekio pasirinkimas iš sąrašo: 1, 5, 10, 20, 50, 100
+    [1, 5, 10, 20, 50, 100].forEach(function (v) { if (v <= STARTED_MAX) { var o = document.createElement("option"); o.value = o.textContent = v; sel.appendChild(o); } });
+    sel.value = cur || 1; if (sel.value !== String(cur || 1)) sel.value = 1;
+  }
   function setPlus(code, mark, note) {
     addMark[code] = mark; addNote[code] = note;
     var row = document.querySelector('#langList .lrow[data-code="' + code + '"]');
