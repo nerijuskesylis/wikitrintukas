@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v151 · atnaujinta 2026-12-14 15:29</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v152 · atnaujinta 2026-12-15 08:57</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -579,7 +579,7 @@
       if (it && it.hp < it.max) d.push([i, it.max - it.hp]);
     }
     var all = started();
-    all[norm(current.title)] = { v: PROG_V, u: HP_V, t: current.title, n: current.name, r: r, d: d, pct: (1 - left / full) * 100, b: Math.round(current.bst || 0), ts: Date.now() };
+    all[norm(current.title)] = { v: PROG_V, u: HP_V, t: current.title, n: current.name, r: r, d: d, pct: (1 - left / full) * 100, b: Math.round(current.bst || 0), ts: (all[norm(current.title)] || {}).ts || Date.now() };          // vieta sąraše nekeičiama: pradėtas straipsnis lieka ten, kur buvo
     Object.keys(all).sort(function (a, b) { return all[b].ts - all[a].ts; }).slice(STARTED_MAX).forEach(function (k) { delete all[k]; });
     dirty = false;
   }
@@ -717,10 +717,13 @@
     var cur = current && !current.done && items.length && left < full
       ? { lang: S.lang, live: true, p: { t: current.title, n: current.name, pct: (1 - left / full) * 100 } } : null, list = [];
     Object.keys(S.prog).forEach(function (l) {
-      Object.keys(S.prog[l]).forEach(function (k) { if (!(cur && l === S.lang && k === norm(current.title))) list.push({ lang: l, p: S.prog[l][k] }); });
+      Object.keys(S.prog[l]).forEach(function (k) { list.push({ lang: l, p: S.prog[l][k], mine: !!(cur && l === S.lang && k === norm(current.title)) }); });
     });
     list.sort(function (a, b) { return b.p.ts - a.p.ts; });
-    if (cur) list.unshift(cur);
+    if (cur) {          // dabar trinamas straipsnis rodomas savo vietoje (jei jau buvo pradėtas), naujas – viršuje
+      var at = -1; list.forEach(function (x, i) { if (x.mine) at = i; });
+      if (at >= 0) list[at] = cur; else list.unshift(cur);
+    }
     var hpTxt = current && full ? ($("nowLabel").textContent ? " · " : "") + Math.max(0, Math.ceil(left)).toLocaleString("lt-LT") + " / " + Math.round(full).toLocaleString("lt-LT") : "";          // viršuje: straipsnio gyvybės liko / iš viso
     if ($("nowHp").textContent !== hpTxt) $("nowHp").textContent = hpTxt;
     var np = cur ? Math.min(100, Math.max(cur.p.pct, 1.5)).toFixed(1) : current && current.done ? 100 : 0;          // telefono viršutinė juosta
@@ -2581,6 +2584,7 @@
   function finished() {
     if (!current || current.done) return;
     current.done = true; left = 0;
+    var after = S.autoNext === true ? startedAfter(S.lang, norm(current.title)) : null;          // Auto: kitas straipsnis sąraše po šio (skaičiuojama prieš ištrinant)
     S.destroyed++; if (S.q) S.q.nf++; markGone(current.title); delete started()[norm(current.title)];
     var r = reward(full), boost = S.autoNext === true ? 0 : Math.max(0, full - (current.bst || 0)) / BOOST_PER;          // įjungus automatinį kitą straipsnį sekundžių negaunama;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos ir be tų, kurios pašalintos naudojant sukauptą laiką
     S.money += r.lang + r.total + r.count;
@@ -2602,7 +2606,7 @@
       clearTimeout(autoTimer);
       autoTimer = setTimeout(function () {
         if (S.autoNext !== true || current !== done || !current.done || loading) return;
-        autoOpen();
+        autoOpen(after);
       }, 0);
     }
   }
@@ -3183,8 +3187,9 @@
       if (resetSkip()) return;
       if (e.missing && random) return siteRandom();          // DEV: atsitiktinis numeris be straipsnio – imamas kitas
       if (e.missing) {
-        var sp = started(); if (sp[norm(title)]) { delete sp[norm(title)]; save(); }          // pradėto straipsnio nebėra svetainėje: išmetamas iš sąrašo, kad nekliudytų
-        if (S.autoNext === true) { setTimeout(autoOpen, 0); return; }          // Auto: iškart kitas pradėtas
+        var sp = started(), after = S.autoNext === true ? startedAfter(S.lang, norm(title)) : null;
+        if (sp[norm(title)]) { delete sp[norm(title)]; save(); }          // pradėto straipsnio nebėra svetainėje: išmetamas iš sąrašo, kad nekliudytų
+        if (S.autoNext === true) { setTimeout(function () { autoOpen(after); }, 0); return; }          // Auto: iškart kitas pradėtas
         body.innerHTML = '<div class="msg">Tokio straipsnio nėra.<br><small></small><br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
         body.querySelector("small").textContent = e.message; $("retry").onclick = randomArticle;
       } else failed(function () { load(title, random); }, e.quota);
@@ -3289,8 +3294,16 @@
     }).catch(function () { if (my !== seq) return; loading = false; failed(randomArticle); });
   }
   /* atidaro kitą pradėtą straipsnį pagal sąrašo tvarką (viršutinį) arba parodo, kad jų nebėra */
-  function autoOpen() {
-    var more = startedToContinue().sort(function (a, b) { return b.p.ts - a.p.ts; });          // ta pati tvarka kaip sąraše „Pradėti straipsniai“: iš viršaus į apačią (naujausi pirmi), nepaisant kalbos
+  /* straipsnis, einantis sąraše po nurodytu (sąrašas – pagal vietą, naujausi viršuje); jei nurodytas paskutinis – vėl nuo pradžios; jei jo sąraše nėra – pirmas */
+  function startedAfter(lang, key) {
+    var all = startedToContinue().sort(function (a, b) { return b.p.ts - a.p.ts; }), idx = -1;
+    all.forEach(function (x, i) { if (x.lang === lang && norm(x.p.t, x.lang) === key) idx = i; });
+    if (idx < 0) return all[0] || null;
+    return all[idx + 1] || all.filter(function (x, i) { return i !== idx; })[0] || null;
+  }
+  function autoOpen(after) {
+    var more = startedToContinue().sort(function (a, b) { return b.p.ts - a.p.ts; });
+    if (after && S.prog[after.lang] && S.prog[after.lang][norm(after.p.t, after.lang)]) more = [after];          // tęsiama sąrašo eile          // ta pati tvarka kaip sąraše „Pradėti straipsniai“: iš viršaus į apačią (naujausi pirmi), nepaisant kalbos
     if (!more.length) return showNoStarted();
     if (more[0].lang !== S.lang) switchLang(more[0].lang);
     load(more[0].p.t);
