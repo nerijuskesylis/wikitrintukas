@@ -395,7 +395,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v157 · atnaujinta 2026-12-15 10:37</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v158 · atnaujinta 2026-12-15 10:57</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3405,6 +3405,21 @@
   /* visų straipsnių pavadinimai (tik mažoms kalboms) */
   function listAll(l) {
     if (allTitles[l]) return Promise.resolve(allTitles[l]);
+    if (l !== S.lang) {          // ne pasirinkta svetainė (pvz. „+“ prie sąrašo): skaičiavimo „darbininkas“ dirba tik pasirinktai, todėl sąrašas imamas atskirai, nieko nekeičiant
+      var out = [], ask = function (cont) {
+        return fetch(apiUrl(l) + "&action=query&list=allpages&apnamespace=0&apfilterredir=nonredirects&aplimit=max" + (cont ? "&apcontinue=" + encodeURIComponent(cont) : ""))
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+          .then(function (j) {
+            j.query.allpages.forEach(function (p) { out.push(p.title); });
+            if (out.length > SMALL) throw new Error("per didelė svetainė");
+            if (j.continue) return new Promise(function (ok) { setTimeout(ok, 100); }).then(function () { return ask(j.continue.apcontinue); });
+            allTitles[l] = out;
+            S.exact[l] = { n: out.length, art: S.counts[l] || FANDOM_N[l] || EXT_N[l] || 0, ts: Date.now() }; delete S.counting[l]; save(); langSig = "";          // sąrašas pilnas – kartu gaunamas ir tikslus skaičius
+            return out;
+          });
+      };
+      return ask("");
+    }
     delete S.counting[l];
     return countAll(l, S.counts[l] || 0).then(function (t) { if (!t) throw new Error("nutraukta"); return t; });
   }
