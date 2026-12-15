@@ -109,6 +109,10 @@
   .lplus { flex:none; min-width:24px; height:24px; padding:0 4px; box-sizing:border-box; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--link); font-size:15px; font-weight:700; line-height:22px; text-align:center; cursor:pointer; }
   .lplus:hover { background:var(--link); color:#fff; }
   /* kiek straipsnių pridėti (prieš „+“) */
+  .prow { position:relative; }
+  .prow .reye { position:absolute; top:6px; right:8px; width:22px; height:22px; line-height:22px; text-align:center; font-size:13px; border-radius:11px; cursor:pointer; opacity:.55; }
+  .prow .reye:hover { opacity:1; background:rgba(0,0,0,.08); }
+  .prow.rof > *:not(.reye) { opacity:.5; }
   .lcount { flex:none; width:56px; height:24px; box-sizing:border-box; padding:0 2px 0 6px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--text); font:inherit; font-size:12px; text-align:center; }
   #langList .lrow.full .lcount { border-color:#fff; }
   #langList .lrow { cursor:pointer; }
@@ -395,7 +399,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v159 · atnaujinta 2026-12-15 11:16</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v160 · atnaujinta 2026-12-15 11:44</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3233,7 +3237,7 @@
     clearTimeout(retryTimer);
     snapshot();                                    // pradėto straipsnio progresas įsimenamas prieš keičiant svetainę
     if (!randomOn()) return siteRandom();
-    var scope = S.rand.proj === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return p !== "steam" || steamReady(); }) : [S.rand.proj];
+    var scope = S.rand.proj === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return (p !== "steam" || steamReady()) && !(S.randOff || {})[p]; }) : [S.rand.proj];          // paliktos (nepažymėtos) temos Random iš visų praleidžiamos
     var pools = scope.map(function (p) { return randomSites(p, S.rand.level); }).filter(function (x) { return x.length; });
     if (!pools.length) return showNoRandom();
     var site = anyOf(anyOf(pools));              // pirma atsitiktinis šaltinis (visi lygiaverčiai), tada jo svetainė
@@ -3889,7 +3893,7 @@
     addBusy[key] = true; setRandPlus(scope, "…", "Pridedama: 0 / " + n);
     var level = shownLevel(scope), added = 0, fails = 0, lastErr = "";
     function pools() {
-      var sc = scope === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return p !== "steam" || steamReady(); }) : [scope];
+      var sc = scope === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return (p !== "steam" || steamReady()) && !(S.randOff || {})[p]; }) : [scope];
       return sc.map(function (p) { return randomSites(p, level).filter(function (s) { return startedN(s) < STARTED_MAX; }); }).filter(function (x) { return x.length; });          // pilnos (100 pradėtų) svetainės praleidžiamos
     }
     /* kelios svetainės bandomos kartu (ne visos atsako, o kai kurios kabo iki laiko limito) – kiekviena su savo trumpu bandymu; viršyti n neleidžiama */
@@ -3980,6 +3984,11 @@
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
       el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
         (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
+      var off = !!(S.randOff || {})[x.id], eye = document.createElement("span");          // maža ikona: ar ši tema dalyvauja „Random iš visų“
+      eye.className = "reye" + (off ? " off" : ""); eye.textContent = off ? "🚫" : "🎲"; eye.setAttribute("role", "button");
+      eye.title = off ? "Šią temą Random iš visų ignoruoja – spustelėk, kad vėl įtrauktum" : "Random iš visų ima ir šią temą – spustelėk, kad ją ignoruotų";
+      eye.onclick = function (ev) { ev.stopPropagation(); (S.randOff || (S.randOff = {}))[x.id] = !S.randOff[x.id]; if (!S.randOff[x.id]) delete S.randOff[x.id]; save(); buildProj(); };
+      row.appendChild(eye); if (off) row.classList.add("rof");
       row.onclick = function () { chooseProj(x.id); };
       box.appendChild(row);
     });
