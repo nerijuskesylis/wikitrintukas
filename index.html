@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v171 · atnaujinta 2026-12-16 12:30</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v172 · atnaujinta 2026-12-16 12:50</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1737,12 +1737,15 @@
   /* Hacker News: vietoje kalbos – įrašo tipas (Algolia žymos): kodas → [pavadinimas, Algolia žyma, atsitiktinio laiko lango ilgis parom], straipsnių skaičius – iš Algolia (2026-12) */
   var HN_TYPES = { ask: ["Ask HN", "ask_hn", 14, 174677], show: ["Show HN", "show_hn", 14, 519436], job: ["Darbo skelbimai", "job", 60, 17478], poll: ["Apklausos", "poll", 365, 1947] };
   Object.keys(HN_TYPES).forEach(function (k) { EXT_N["hackernews:" + k] = HN_TYPES[k][3]; });
+  /* GitHub README: vietoje kalbos – projekto programavimo kalba (GitHub paieškos filtras), kodas → [pavadinimas, GitHub kalbos pavadinimas, projektų su >100 žvaigždučių skaičius 2026-12] */
+  var GH_LANGS = { javascript: ["JavaScript", "JavaScript", 57641], typescript: ["TypeScript", "TypeScript", 38788], python: ["Python", "Python", 99293], java: ["Java", "Java", 26605], go: ["Go", "Go", 22170], rust: ["Rust", "Rust", 16349], c: ["C", "C", 19229], cpp: ["C++", "C++", 26577], csharp: ["C#", "C#", 15807], php: ["PHP", "PHP", 11939], ruby: ["Ruby", "Ruby", 7613], swift: ["Swift", "Swift", 8924], kotlin: ["Kotlin", "Kotlin", 7526], shell: ["Shell", "Shell", 12472], html: ["HTML", "HTML", 14033], css: ["CSS", "CSS", 4880], dart: ["Dart", "Dart", 3923], scala: ["Scala", "Scala", 1720], lua: ["Lua", "Lua", 3267], jupyter: ["Jupyter Notebook", "Jupyter Notebook", 11494], vue: ["Vue", "Vue", 3683], objc: ["Objective-C", "Objective-C", 6701], haskell: ["Haskell", "Haskell", 1090], elixir: ["Elixir", "Elixir", 1174], r: ["R", "R", 1920], perl: ["Perl", "Perl", 778], clojure: ["Clojure", "Clojure", 1455], powershell: ["PowerShell", "PowerShell", 1904], dockerfile: ["Dockerfile", "Dockerfile", 1061], vim: ["Vim Script", "Vim Script", 1335] };
+  Object.keys(GH_LANGS).forEach(function (k) { EXT_N["github:" + k] = GH_LANGS[k][2]; });
   SE.forEach(function (x) { var k = "stackexchange:" + x[0]; EXT_N[k] = x[3]; SE_HOST[k] = x[2]; SE_LAUNCH[k] = x[4]; if (x[5]) SE_LANG[k] = x[5]; });
   /* arXiv ir Europe PMC: vietoje kalbos – mėnesiai (raktai arxiv:2503, europepmc:2025-03); „en“ – visi mėnesiai kartu.
      Mėnesio straipsnis, sunaikintas „Visuose mėnesiuose“, ten ir lieka (isGone/markGone žiūri į tėvinį raktą). */
   var LT_MONTH = ["sausis", "vasaris", "kovas", "balandis", "gegužė", "birželis", "liepa", "rugpjūtis", "rugsėjis", "spalis", "lapkritis", "gruodis"], MCACHE = {};
   var DEV_TAGS = ["webdev", "javascript", "programming", "beginners", "python", "react", "ai", "tutorial", "devops", "opensource", "career", "productivity", "css", "node", "typescript", "java", "aws", "linux", "security", "rust", "go", "docker", "database", "testing", "machinelearning", "discuss", "showdev", "cloud"];          // DEV: vietoje kalbos – temos (žymos)
-  function parentKey(l) { var i = l.indexOf(":"), p = i < 0 ? "" : l.slice(0, i); return (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks" || p === "archive" || p === "hackernews") && l.slice(i + 1) !== "en" ? p + ":en" : null; }
+  function parentKey(l) { var i = l.indexOf(":"), p = i < 0 ? "" : l.slice(0, i); return (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks" || p === "archive" || p === "hackernews" || p === "github") && l.slice(i + 1) !== "en" ? p + ":en" : null; }
   /* Standard Ebooks: vietoje kalbos – atskiros knygos. Sąrašas (autorius/knyga, pavadinimas, autorius) imamas iš svetainės knygų puslapių (po 48) ir ne dažniau kaip kas 14 parų
      įrašomas į naršyklės atmintį (ne į progreso failą); pirmas įkėlimas vyksta fone po vieną puslapį. */
   var SEB_KEY = "wikitrintukas_seb", sebList = null, sebTs = 0, sebBusy = false, sebFail = 0;
@@ -1812,7 +1815,7 @@
     var p = projOf(key);
     if (p === "fandom") return (S.fandoms[key] || {}).lang || FANDOM_LANG[key] || "en";
     if (p === "stackexchange") return SE_LANG[key] || "en";
-    if (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks" || p === "archive" || p === "hackernews") return "en";          // kodas čia – mėnuo, tema ar raidė, o ne kalba
+    if (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks" || p === "archive" || p === "hackernews" || p === "github") return "en";          // kodas čia – mėnuo, tema ar raidė, o ne kalba
     return codeOf(key);
   }      // tikra teksto kalba (žodžiams ir raidėms skaidyti)
 
@@ -3239,9 +3242,10 @@
         return ids.length ? ids : getJson(iaUrl(1)).then(iaIds);
       }).then(function (ids) { return shuffle(ids).slice(0, 20); });
     }    if (p === "github") {          // GitHub: atsitiktinis 3 parų laikotarpis nuo 2012 m.; projektai su >100 žvaigždučių, pagal žvaigždutes
+      var ghL = GH_LANGS[codeOf(key)], ghDays = ghL ? Math.max(3, Math.min(365, Math.ceil(60 * 5100 / ghL[2]))) : 3;          // laiko lango ilgis, kad kalboje būtų ~60 projektų
       var ghTry = function (n) {
-        var from = Date.UTC(2012, 0, 1), to = Date.now() - 14 * 86400000, d = new Date(from + Math.random() * (to - from)), a = d.toISOString().slice(0, 10), b = new Date(d.getTime() + 3 * 86400000).toISOString().slice(0, 10);
-        return ghrJson("https://api.github.com/search/repositories?sort=stars&per_page=100&page=" + (n > 1 ? 1 : 1 + Math.floor(Math.random() * 2)) + "&q=" + encodeURIComponent("stars:>100 created:" + a + ".." + b)).then(function (j) {
+        var from = Date.UTC(2012, 0, 1), to = Date.now() - 14 * 86400000, d = new Date(from + Math.random() * (to - from)), a = d.toISOString().slice(0, 10), b = new Date(d.getTime() + ghDays * 86400000).toISOString().slice(0, 10);
+        return ghrJson("https://api.github.com/search/repositories?sort=stars&per_page=100&page=" + (n > 1 ? 1 : 1 + Math.floor(Math.random() * 2)) + "&q=" + encodeURIComponent("stars:>100 created:" + a + ".." + b + (ghL ? " language:\"" + ghL[1] + "\"" : ""))).then(function (j) {
           var ids = (j.items || []).map(function (x) { return x.full_name; });
           if (!ids.length && n < 4) return ghTry(n + 1);
           return shuffle(ids).slice(0, 20);
@@ -3691,7 +3695,7 @@
     if (proj === "pcgamingwiki") return [["pcgamingwiki:en", "PCGamingWiki", "PCGamingWiki", "ltr"]];
     if (proj === "hackernews") return [["hackernews:en", "Visos istorijos", "Visos istorijos", "ltr"]].concat(Object.keys(HN_TYPES).map(function (c) { return ["hackernews:" + c, HN_TYPES[c][0], HN_TYPES[c][0], "ltr"]; }));
     if (proj === "archive") return [["archive:en", "Visos knygos", "Visos knygos", "ltr"]].concat(Object.keys(IA_N).map(function (c) { var nm = "Knygos „" + c.toUpperCase() + "…“"; return ["archive:" + c, nm, nm, "ltr"]; }));
-    if (proj === "github") return [["github:en", "GitHub README", "GitHub README", "ltr"]];
+    if (proj === "github") return [["github:en", "Visos kalbos", "Visos kalbos", "ltr"]].concat(Object.keys(GH_LANGS).map(function (c) { return ["github:" + c, GH_LANGS[c][0], GH_LANGS[c][0], "ltr"]; }));
     if (proj === "devto") return [["devto:en", "Visos temos", "Visos temos", "ltr"]].concat(DEV_TAGS.map(function (t) { return ["devto:" + t, "#" + t, "#" + t, "ltr"]; }));
     if (proj === "arxiv" || proj === "europepmc") return monthList(proj);
     if (proj === "standardebooks") return [["standardebooks:en", "Visos knygos", "Visos knygos", "ltr"]].concat(sebCached().map(function (b) { var nm = b[1] + (b[2] ? " – " + b[2] : ""); return ["standardebooks:" + b[0], nm, nm, "ltr"]; }));
@@ -3727,7 +3731,7 @@
     steam: "Steam – parduotuvės žaidimų aprašymai angliškai: pagrindinė informacija, aprašymas, ekrano nuotraukos ir sistemos reikalavimai. Duomenys gaunami per žaidimo tarpinį serverį (Cloudflare). Suaugusiesiems skirti žaidimai praleidžiami.",
     hackernews: "Hacker News – technologijų bendruomenės diskusijos: kiekviena istorija su visais savo komentarais yra vienas straipsnis. Vietoje kalbos – įrašo tipas: visos istorijos, Ask HN, Show HN, darbo skelbimai ar apklausos (komentarų skaičius neribojamas, todėl kai kurie straipsniai labai dideli, o dalis – tik pavadinimas ir nuoroda). Tekstą duoda Algolia HN API. Straipsnių skaičius apytikslis.",
     archive: "Internet Archive – Project Gutenberg knygos angliškai (apie 29 000). Kiekviena knyga – vienas straipsnis (visas tekstas, todėl kai kurios labai ilgos ir krauna lėčiau). Vietoje kalbos – knygos pavadinimo (tiksliau, identifikatoriaus) pirmoji raidė arba „Visos knygos“. Tekstas paprastas (be paveikslėlių), todėl kai kur gali būti OCR klaidų. Skaičius apytikslis.",
-    github: "GitHub README – populiarių projektų (daugiau nei 100 žvaigždučių) README aprašymai. GitHub be rakto leidžia tik apie 60 straipsnių per valandą, ir ne daugiau kaip 10 sąrašo užklausų per minutę, todėl atsitiktinis pridėjimas ribotas. Straipsnių skaičius apytikslis.",
+    github: "GitHub README – populiarių projektų (daugiau nei 100 žvaigždučių) README aprašymai. Vietoje kalbos – projekto programavimo kalba (JavaScript, Python, Rust…) arba „Visos kalbos“. GitHub be rakto leidžia tik apie 60 straipsnių per valandą, ir ne daugiau kaip 10 sąrašo užklausų per minutę, todėl atsitiktinis pridėjimas ribotas. Straipsnių skaičius apytikslis.",
     pcgamingwiki: "PCGamingWiki – kompiuterinių žaidimų puslapiai angliškai (taip pat ir Steam žaidimų): aprašymai, sistemos reikalavimai, nustatymai ir pataisymai.",
     arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Pasirink mėnesį (pagal straipsnio numerį, pvz. 2503 – 2025 m. kovas) arba „Visi mėnesiai“. Straipsnių skaičius apytikslis: tikslaus sąrašo arXiv neduoda, o dalis numerių HTML versijos neturi.",
     devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Galima rinktis temą (žymą) arba „Visos temos“. Temoje imami jos sąrašo straipsniai (naujesni ir populiaresni, ne visas archyvas). Temos skaičius suskaičiuojamas ją atvėrus, bet DEV leidžia matyti tik pirmus 30 000, todėl didesnės temos rodomos kaip 30 000. „Visų temų“ skaičius apytikslis.",
@@ -3775,7 +3779,7 @@
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
     var box = $("langList"), top = box.scrollTop; box.textContent = "";
     var byName = function (a, b) { return COLL_LT.compare(a[2], b[2]); };          // Intl.Collator daug greitesnis už localeCompare (Fandom sąraše – tūkstančiai eilučių)
-    if (proj === "devto" || proj === "archive" || proj === "hackernews") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : a[2].localeCompare(b[2]); };          // „Visos temos“ pirmos, toliau abėcėlės tvarka
+    if (proj === "devto" || proj === "archive" || proj === "hackernews" || proj === "github") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : a[2].localeCompare(b[2]); };          // „Visos temos“ pirmos, toliau abėcėlės tvarka
     if (proj === "standardebooks") byName = function (a, b) { return a[0] === "standardebooks:en" ? -1 : b[0] === "standardebooks:en" ? 1 : COLL_EN.compare(a[2], b[2]); };          // „Visos knygos“ pirmos, toliau pagal pavadinimą
     if (proj === "arxiv" || proj === "europepmc") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : b[0].localeCompare(a[0]); };          // „Visi mėnesiai“ pirmi, toliau naujausi viršuje
     if (sort !== "name") byName = (function (name) {       // pagal straipsnių skaičių; nežinomas skaičius – visada gale
@@ -4184,7 +4188,7 @@
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
       row.type = "button"; row.className = "prow" + (x.id === p.id && !everything ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
-      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "arxiv" || x.id === "europepmc") ? (sites - 1) + " mėn." : x.id === "devto" ? (sites - 1) + " temų" : x.id === "archive" ? (sites - 1) + " raidės" : x.id === "hackernews" ? (sites - 1) + " tipai" : x.id === "standardebooks" ? (sites - 1) + " knygų" : (x.id === "steam" || x.id === "pcgamingwiki" || x.id === "github") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
+      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "arxiv" || x.id === "europepmc") ? (sites - 1) + " mėn." : x.id === "devto" ? (sites - 1) + " temų" : x.id === "archive" ? (sites - 1) + " raidės" : x.id === "hackernews" ? (sites - 1) + " tipai" : x.id === "github" ? (sites - 1) + " kalbos" : x.id === "standardebooks" ? (sites - 1) + " knygų" : (x.id === "steam" || x.id === "pcgamingwiki") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
       el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
         (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
