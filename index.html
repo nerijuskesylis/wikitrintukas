@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v165 · atnaujinta 2026-12-16 10:42</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v166 · atnaujinta 2026-12-16 10:50</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1724,7 +1724,7 @@
     ["iota","Iota","https://iota.stackexchange.com",1087,1639665691],["langdev","Programming Language Design and Implementation","https://langdev.stackexchange.com",993,0],["drones","Drones and Model Aircraft","https://drones.stackexchange.com",948,1639665691],["vegetarianism","Veganism & Vegetarianism","https://vegetarianism.stackexchange.com",784,0],
     ["conlang","Constructed Languages","https://conlang.stackexchange.com",685,0],["genai","GenAI","https://genai.stackexchange.com",658,0],["bioacoustics","Bioacoustics","https://bioacoustics.stackexchange.com",596,0],["communitybuilding","Community Building","https://communitybuilding.stackexchange.com",583,0]];
   /* apytiksliai straipsnių skaičiai: wikiHow – pagal svetainės žemėlapį, DEV – pagal atsitiktinių straipsnių numerių imtį */
-  var EXT_N = { "steam:en": 193041, "pcgamingwiki:en": 57242, "wikihow:en": 64056, "devto:en": 2750000, "arxiv:en": 700000, "standardebooks:en": 40000, "europepmc:en": 4500000, "hackernews:en": 469000, "archive:en": 230000, "github:en": 496000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
+  var EXT_N = { "steam:en": 193041, "pcgamingwiki:en": 57242, "wikihow:en": 64056, "devto:en": 2750000, "arxiv:en": 700000, "standardebooks:en": 40000, "europepmc:en": 4500000, "hackernews:en": 4180000, "archive:en": 230000, "github:en": 496000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
   SE.forEach(function (x) { var k = "stackexchange:" + x[0]; EXT_N[k] = x[3]; SE_HOST[k] = x[2]; SE_LAUNCH[k] = x[4]; if (x[5]) SE_LANG[k] = x[5]; });
   /* arXiv ir Europe PMC: vietoje kalbos – mėnesiai (raktai arxiv:2503, europepmc:2025-03); „en“ – visi mėnesiai kartu.
      Mėnesio straipsnis, sunaikintas „Visuose mėnesiuose“, ten ir lieka (isGone/markGone žiūri į tėvinį raktą). */
@@ -3017,15 +3017,13 @@
     conv(body, root, 1);
     return { title: pmc, name: name, url: "https://europepmc.org/article/PMC/" + pmc, html: root.innerHTML };
   }
-  /* Hacker News (Algolia API): istorija su komentarų medžiu paverčiama paprastu HTML; komentarų tekstas ribojamas, kad straipsnis neišaugtų per daug */
+  /* Hacker News (Algolia API): istorija su visu komentarų medžiu paverčiama paprastu HTML */
   function hnPage(hid, j) {
     if (!j || !j.title) throw missing("Tai ne HN istorija");
-    var budget = 90000, nComm = 0;
     function comments(list, depth) {
       var out = "";
       (list || []).forEach(function (c) {
-        if (!c || !c.text || budget <= 0) return;
-        budget -= c.text.length; nComm++;
+        if (!c || !c.text) return;
         out += (depth < 5 ? "<blockquote>" : "<div>") + "<p><b>" + esc(c.author || "?") + "</b></p>" + c.text + comments(c.children, depth + 1) + (depth < 5 ? "</blockquote>" : "</div>");
       });
       return out;
@@ -3193,10 +3191,10 @@
       };
       return tryDay(1);
     }
-    if (p === "hackernews") {          // HN: atsitiktinis 2 savaičių langas nuo 2008 m.; imamos istorijos su bent 5 komentarais
+    if (p === "hackernews") {          // HN: atsitiktinis 2 savaičių langas nuo 2008 m.; imamos visos istorijos
       var hnTry = function (n) {
         var from = Date.UTC(2008, 0, 1) / 1000, to = Date.now() / 1000 - 30 * 86400, a = Math.floor(from + Math.random() * (to - from));
-        return getJson("https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=60&numericFilters=" + encodeURIComponent("num_comments>=5,created_at_i>" + a + ",created_at_i<" + (a + 14 * 86400))).then(function (j) {
+        return getJson("https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=60&numericFilters=" + encodeURIComponent("created_at_i>" + a + ",created_at_i<" + (a + 14 * 86400))).then(function (j) {
           var ids = (j.hits || []).map(function (h) { return String(h.objectID); });
           if (!ids.length && n < 4) return hnTry(n + 1);
           return shuffle(ids).slice(0, 20);
@@ -3697,7 +3695,7 @@
     europepmc: "Europe PMC – medicinos ir biologijos straipsniai, kurių pilnas tekstas laisvai prieinamas (PubMed Central). Rodomas tekstas, lentelės ir paveikslai. Pasirink mėnesį (pagal publikavimo datą) arba „Visi mėnesiai“. Mėnesio straipsnių skaičius tikslus (sąraše jie skaičiuojami po vieną fone); „Visų mėnesių“ – apytikslis.",
     standardebooks: "Standard Ebooks – tvarkingai paruoštos klasikinės knygos angliškai (apie 1 200). Kiekvienas knygos skyrius – atskiras straipsnis. Pasirink konkrečią knygą (jų sąrašas įkeliamas fone, kelias sekundes) arba „Visos knygos“. Knygos skyrių skaičius tikslus, kai knyga jau atversta; „Visų knygų“ – apytikslis.",
     steam: "Steam – parduotuvės žaidimų aprašymai angliškai: pagrindinė informacija, aprašymas, ekrano nuotraukos ir sistemos reikalavimai. Duomenys gaunami per žaidimo tarpinį serverį (Cloudflare). Suaugusiesiems skirti žaidimai praleidžiami.",
-    hackernews: "Hacker News – technologijų bendruomenės diskusijos: kiekviena istorija su savo komentarais (turinčios bent 5 komentarus) yra vienas straipsnis. Tekstą duoda Algolia HN API. Straipsnių skaičius apytikslis.",
+    hackernews: "Hacker News – technologijų bendruomenės diskusijos: kiekviena istorija su visais savo komentarais yra vienas straipsnis (komentarų skaičius neribojamas, todėl kai kurie straipsniai labai dideli, o dalis – tik pavadinimas ir nuoroda). Tekstą duoda Algolia HN API. Straipsnių skaičius apytikslis.",
     archive: "Internet Archive – Project Gutenberg knygos angliškai (apie 29 000). Kiekviena knyga skaidoma į ~12 000 simbolių dalis, kiekviena dalis – atskiras straipsnis. Tekstas paprastas (be paveikslėlių), todėl kai kur gali būti OCR klaidų. Dalių skaičius apytikslis.",
     github: "GitHub README – populiarių projektų (daugiau nei 100 žvaigždučių) README aprašymai. GitHub be rakto leidžia tik apie 60 straipsnių per valandą, ir ne daugiau kaip 10 sąrašo užklausų per minutę, todėl atsitiktinis pridėjimas ribotas. Straipsnių skaičius apytikslis.",
     pcgamingwiki: "PCGamingWiki – kompiuterinių žaidimų puslapiai angliškai (taip pat ir Steam žaidimų): aprašymai, sistemos reikalavimai, nustatymai ir pataisymai.",
