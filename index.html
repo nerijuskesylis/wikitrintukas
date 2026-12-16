@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v166 · atnaujinta 2026-12-16 10:50</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v167 · atnaujinta 2026-12-16 11:00</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3203,12 +3203,18 @@
       return hnTry(1);
     }
     if (p === "archive") {          // IA: atsitiktinis Gutenberg knygų paieškos puslapis (po 50), iš jo 20 knygų (dalis parenkama atsitiktinai atsisiuntus tekstą)
-      var iaQ = encodeURIComponent("mediatype:texts AND language:eng AND collection:(gutenberg)");
-      return getJson("https://archive.org/advancedsearch.php?q=" + iaQ + "&fl[]=identifier&rows=50&output=json&page=" + (1 + Math.floor(Math.random() * 570))).then(function (j) {
-        return shuffle(((j.response || {}).docs || []).map(function (d) { return d.identifier; })).slice(0, 20);
-      });
-    }
-    if (p === "github") {          // GitHub: atsitiktinis 3 parų laikotarpis nuo 2012 m.; projektai su >100 žvaigždučių, pagal žvaigždutes
+      /* IA paieška leidžia ne giliau kaip ~10 000 rezultatų (kitaip klaida 507), o knygų ~29 000: todėl atsitiktinė raidė (pagal knygų skaičių) ir atsitiktinė rikiavimo kryptis */
+      var IA_N = { a: 2681, b: 886, c: 1223, d: 716, e: 617, f: 751, g: 470, h: 1052, i: 509, j: 371, k: 167, l: 958, m: 1413, n: 521, o: 579, p: 1447, q: 85, r: 734, s: 1562, t: 10861, u: 227, v: 195, w: 771, x: 3, y: 84, z: 37 };
+      var iaAll = 0, iaLet = "a", iaPick;
+      Object.keys(IA_N).forEach(function (k) { iaAll += IA_N[k]; });
+      iaPick = Math.random() * iaAll; Object.keys(IA_N).some(function (k) { iaPick -= IA_N[k]; if (iaPick < 0) { iaLet = k; return true; } });
+      var iaPages = Math.max(1, Math.ceil(Math.min(IA_N[iaLet], 9950) / 50)), iaDir = Math.random() < 0.5 ? "asc" : "desc";
+      var iaUrl = function (pg) { return "https://archive.org/advancedsearch.php?fl[]=identifier&rows=50&output=json&sort[]=" + encodeURIComponent("identifier " + iaDir) + "&page=" + pg + "&q=" + encodeURIComponent("mediatype:texts AND language:eng AND collection:(gutenberg) AND identifier:" + iaLet + "*"); };
+      var iaIds = function (j) { return ((j.response || {}).docs || []).map(function (d) { return d.identifier; }); };
+      return getJson(iaUrl(1 + Math.floor(Math.random() * iaPages))).then(iaIds).then(function (ids) {
+        return ids.length ? ids : getJson(iaUrl(1)).then(iaIds);
+      }).then(function (ids) { return shuffle(ids).slice(0, 20); });
+    }    if (p === "github") {          // GitHub: atsitiktinis 3 parų laikotarpis nuo 2012 m.; projektai su >100 žvaigždučių, pagal žvaigždutes
       var ghTry = function (n) {
         var from = Date.UTC(2012, 0, 1), to = Date.now() - 14 * 86400000, d = new Date(from + Math.random() * (to - from)), a = d.toISOString().slice(0, 10), b = new Date(d.getTime() + 3 * 86400000).toISOString().slice(0, 10);
         return getJson("https://api.github.com/search/repositories?sort=stars&per_page=100&page=" + (n > 1 ? 1 : 1 + Math.floor(Math.random() * 2)) + "&q=" + encodeURIComponent("stars:>100 created:" + a + ".." + b)).then(function (j) {
