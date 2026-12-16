@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v167 · atnaujinta 2026-12-16 11:00</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v168 · atnaujinta 2026-12-16 11:04</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -1725,12 +1725,15 @@
     ["conlang","Constructed Languages","https://conlang.stackexchange.com",685,0],["genai","GenAI","https://genai.stackexchange.com",658,0],["bioacoustics","Bioacoustics","https://bioacoustics.stackexchange.com",596,0],["communitybuilding","Community Building","https://communitybuilding.stackexchange.com",583,0]];
   /* apytiksliai straipsnių skaičiai: wikiHow – pagal svetainės žemėlapį, DEV – pagal atsitiktinių straipsnių numerių imtį */
   var EXT_N = { "steam:en": 193041, "pcgamingwiki:en": 57242, "wikihow:en": 64056, "devto:en": 2750000, "arxiv:en": 700000, "standardebooks:en": 40000, "europepmc:en": 4500000, "hackernews:en": 4180000, "archive:en": 230000, "github:en": 496000 }, SE_HOST = {}, SE_LANG = {}, SE_LAUNCH = {}, SE_FILTER = "!20aKG._8Oscv*6djs8Pgm";
+  /* Internet Archive (Gutenberg): vietoje kalbos – knygos pirmoji raidė (paieška leidžia ne giliau kaip 10 000 rezultatų); skaičiai – knygų, straipsnių (dalių) ~8 kartus daugiau */
+  var IA_N = { a: 2681, b: 886, c: 1223, d: 716, e: 617, f: 751, g: 470, h: 1052, i: 509, j: 371, k: 167, l: 958, m: 1413, n: 521, o: 579, p: 1447, q: 85, r: 734, s: 1562, t: 10861, u: 227, v: 195, w: 771, x: 3, y: 84, z: 37 };
+  Object.keys(IA_N).forEach(function (k) { EXT_N["archive:" + k] = Math.round(IA_N[k] * 7.95); });
   SE.forEach(function (x) { var k = "stackexchange:" + x[0]; EXT_N[k] = x[3]; SE_HOST[k] = x[2]; SE_LAUNCH[k] = x[4]; if (x[5]) SE_LANG[k] = x[5]; });
   /* arXiv ir Europe PMC: vietoje kalbos – mėnesiai (raktai arxiv:2503, europepmc:2025-03); „en“ – visi mėnesiai kartu.
      Mėnesio straipsnis, sunaikintas „Visuose mėnesiuose“, ten ir lieka (isGone/markGone žiūri į tėvinį raktą). */
   var LT_MONTH = ["sausis", "vasaris", "kovas", "balandis", "gegužė", "birželis", "liepa", "rugpjūtis", "rugsėjis", "spalis", "lapkritis", "gruodis"], MCACHE = {};
   var DEV_TAGS = ["webdev", "javascript", "programming", "beginners", "python", "react", "ai", "tutorial", "devops", "opensource", "career", "productivity", "css", "node", "typescript", "java", "aws", "linux", "security", "rust", "go", "docker", "database", "testing", "machinelearning", "discuss", "showdev", "cloud"];          // DEV: vietoje kalbos – temos (žymos)
-  function parentKey(l) { var i = l.indexOf(":"), p = i < 0 ? "" : l.slice(0, i); return (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks") && l.slice(i + 1) !== "en" ? p + ":en" : null; }
+  function parentKey(l) { var i = l.indexOf(":"), p = i < 0 ? "" : l.slice(0, i); return (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks" || p === "archive") && l.slice(i + 1) !== "en" ? p + ":en" : null; }
   /* Standard Ebooks: vietoje kalbos – atskiros knygos. Sąrašas (autorius/knyga, pavadinimas, autorius) imamas iš svetainės knygų puslapių (po 48) ir ne dažniau kaip kas 14 parų
      įrašomas į naršyklės atmintį (ne į progreso failą); pirmas įkėlimas vyksta fone po vieną puslapį. */
   var SEB_KEY = "wikitrintukas_seb", sebList = null, sebTs = 0, sebBusy = false, sebFail = 0;
@@ -1800,7 +1803,7 @@
     var p = projOf(key);
     if (p === "fandom") return (S.fandoms[key] || {}).lang || FANDOM_LANG[key] || "en";
     if (p === "stackexchange") return SE_LANG[key] || "en";
-    if (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks") return "en";          // kodas čia – mėnuo ar tema, o ne kalba
+    if (p === "arxiv" || p === "europepmc" || p === "devto" || p === "standardebooks" || p === "archive") return "en";          // kodas čia – mėnuo, tema ar raidė, o ne kalba
     return codeOf(key);
   }      // tikra teksto kalba (žodžiams ir raidėms skaidyti)
 
@@ -3204,10 +3207,9 @@
     }
     if (p === "archive") {          // IA: atsitiktinis Gutenberg knygų paieškos puslapis (po 50), iš jo 20 knygų (dalis parenkama atsitiktinai atsisiuntus tekstą)
       /* IA paieška leidžia ne giliau kaip ~10 000 rezultatų (kitaip klaida 507), o knygų ~29 000: todėl atsitiktinė raidė (pagal knygų skaičių) ir atsitiktinė rikiavimo kryptis */
-      var IA_N = { a: 2681, b: 886, c: 1223, d: 716, e: 617, f: 751, g: 470, h: 1052, i: 509, j: 371, k: 167, l: 958, m: 1413, n: 521, o: 579, p: 1447, q: 85, r: 734, s: 1562, t: 10861, u: 227, v: 195, w: 771, x: 3, y: 84, z: 37 };
       var iaAll = 0, iaLet = "a", iaPick;
-      Object.keys(IA_N).forEach(function (k) { iaAll += IA_N[k]; });
-      iaPick = Math.random() * iaAll; Object.keys(IA_N).some(function (k) { iaPick -= IA_N[k]; if (iaPick < 0) { iaLet = k; return true; } });
+      if (IA_N[codeOf(key)]) iaLet = codeOf(key);          // pasirinkta raidė
+      else { Object.keys(IA_N).forEach(function (k) { iaAll += IA_N[k]; }); iaPick = Math.random() * iaAll; Object.keys(IA_N).some(function (k) { iaPick -= IA_N[k]; if (iaPick < 0) { iaLet = k; return true; } }); }
       var iaPages = Math.max(1, Math.ceil(Math.min(IA_N[iaLet], 9950) / 50)), iaDir = Math.random() < 0.5 ? "asc" : "desc";
       var iaUrl = function (pg) { return "https://archive.org/advancedsearch.php?fl[]=identifier&rows=50&output=json&sort[]=" + encodeURIComponent("identifier " + iaDir) + "&page=" + pg + "&q=" + encodeURIComponent("mediatype:texts AND language:eng AND collection:(gutenberg) AND identifier:" + iaLet + "*"); };
       var iaIds = function (j) { return ((j.response || {}).docs || []).map(function (d) { return d.identifier; }); };
@@ -3666,7 +3668,7 @@
     if (proj === "steam") return [["steam:en", "Steam", "Steam", "ltr"]];
     if (proj === "pcgamingwiki") return [["pcgamingwiki:en", "PCGamingWiki", "PCGamingWiki", "ltr"]];
     if (proj === "hackernews") return [["hackernews:en", "Hacker News", "Hacker News", "ltr"]];
-    if (proj === "archive") return [["archive:en", "Gutenberg knygos", "Gutenberg knygos", "ltr"]];
+    if (proj === "archive") return [["archive:en", "Visos knygos", "Visos knygos", "ltr"]].concat(Object.keys(IA_N).map(function (c) { var nm = "Knygos „" + c.toUpperCase() + "…“"; return ["archive:" + c, nm, nm, "ltr"]; }));
     if (proj === "github") return [["github:en", "GitHub README", "GitHub README", "ltr"]];
     if (proj === "devto") return [["devto:en", "Visos temos", "Visos temos", "ltr"]].concat(DEV_TAGS.map(function (t) { return ["devto:" + t, "#" + t, "#" + t, "ltr"]; }));
     if (proj === "arxiv" || proj === "europepmc") return monthList(proj);
@@ -3702,7 +3704,7 @@
     standardebooks: "Standard Ebooks – tvarkingai paruoštos klasikinės knygos angliškai (apie 1 200). Kiekvienas knygos skyrius – atskiras straipsnis. Pasirink konkrečią knygą (jų sąrašas įkeliamas fone, kelias sekundes) arba „Visos knygos“. Knygos skyrių skaičius tikslus, kai knyga jau atversta; „Visų knygų“ – apytikslis.",
     steam: "Steam – parduotuvės žaidimų aprašymai angliškai: pagrindinė informacija, aprašymas, ekrano nuotraukos ir sistemos reikalavimai. Duomenys gaunami per žaidimo tarpinį serverį (Cloudflare). Suaugusiesiems skirti žaidimai praleidžiami.",
     hackernews: "Hacker News – technologijų bendruomenės diskusijos: kiekviena istorija su visais savo komentarais yra vienas straipsnis (komentarų skaičius neribojamas, todėl kai kurie straipsniai labai dideli, o dalis – tik pavadinimas ir nuoroda). Tekstą duoda Algolia HN API. Straipsnių skaičius apytikslis.",
-    archive: "Internet Archive – Project Gutenberg knygos angliškai (apie 29 000). Kiekviena knyga skaidoma į ~12 000 simbolių dalis, kiekviena dalis – atskiras straipsnis. Tekstas paprastas (be paveikslėlių), todėl kai kur gali būti OCR klaidų. Dalių skaičius apytikslis.",
+    archive: "Internet Archive – Project Gutenberg knygos angliškai (apie 29 000). Kiekviena knyga skaidoma į ~12 000 simbolių dalis, kiekviena dalis – atskiras straipsnis. Vietoje kalbos – knygos pavadinimo (tiksliau, identifikatoriaus) pirmoji raidė arba „Visos knygos“. Tekstas paprastas (be paveikslėlių), todėl kai kur gali būti OCR klaidų. Dalių skaičius apytikslis.",
     github: "GitHub README – populiarių projektų (daugiau nei 100 žvaigždučių) README aprašymai. GitHub be rakto leidžia tik apie 60 straipsnių per valandą, ir ne daugiau kaip 10 sąrašo užklausų per minutę, todėl atsitiktinis pridėjimas ribotas. Straipsnių skaičius apytikslis.",
     pcgamingwiki: "PCGamingWiki – kompiuterinių žaidimų puslapiai angliškai (taip pat ir Steam žaidimų): aprašymai, sistemos reikalavimai, nustatymai ir pataisymai.",
     arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Pasirink mėnesį (pagal straipsnio numerį, pvz. 2503 – 2025 m. kovas) arba „Visi mėnesiai“. Straipsnių skaičius apytikslis: tikslaus sąrašo arXiv neduoda, o dalis numerių HTML versijos neturi.",
@@ -3751,7 +3753,7 @@
     if (find) list = list.filter(function (l) { return (l[0] + " " + l[1] + " " + l[2]).toLowerCase().indexOf(find) >= 0; });
     var box = $("langList"), top = box.scrollTop; box.textContent = "";
     var byName = function (a, b) { return COLL_LT.compare(a[2], b[2]); };          // Intl.Collator daug greitesnis už localeCompare (Fandom sąraše – tūkstančiai eilučių)
-    if (proj === "devto") byName = function (a, b) { return a[0] === "devto:en" ? -1 : b[0] === "devto:en" ? 1 : a[2].localeCompare(b[2]); };          // „Visos temos“ pirmos, toliau abėcėlės tvarka
+    if (proj === "devto" || proj === "archive") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : a[2].localeCompare(b[2]); };          // „Visos temos“ pirmos, toliau abėcėlės tvarka
     if (proj === "standardebooks") byName = function (a, b) { return a[0] === "standardebooks:en" ? -1 : b[0] === "standardebooks:en" ? 1 : COLL_EN.compare(a[2], b[2]); };          // „Visos knygos“ pirmos, toliau pagal pavadinimą
     if (proj === "arxiv" || proj === "europepmc") byName = function (a, b) { return a[0] === proj + ":en" ? -1 : b[0] === proj + ":en" ? 1 : b[0].localeCompare(a[0]); };          // „Visi mėnesiai“ pirmi, toliau naujausi viršuje
     if (sort !== "name") byName = (function (name) {       // pagal straipsnių skaičių; nežinomas skaičius – visada gale
@@ -4160,7 +4162,7 @@
       var el = function (tag, text) { var e = document.createElement(tag); e.textContent = text; row.appendChild(e); return e; };
       row.type = "button"; row.className = "prow" + (x.id === p.id && !everything ? " cur" : "");
       el("span", x.icon).className = "ic"; el("b", x.name); el("small", x.desc);
-      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "arxiv" || x.id === "europepmc") ? (sites - 1) + " mėn." : x.id === "devto" ? (sites - 1) + " temų" : x.id === "standardebooks" ? (sites - 1) + " knygų" : (x.id === "steam" || x.id === "pcgamingwiki" || x.id === "hackernews" || x.id === "archive" || x.id === "github") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
+      el("small", (x.id === "fandom" ? sites + " wiki" : x.id === "stackexchange" ? sites + " svetainių" : (x.id === "arxiv" || x.id === "europepmc") ? (sites - 1) + " mėn." : x.id === "devto" ? (sites - 1) + " temų" : x.id === "archive" ? (sites - 1) + " raidės" : x.id === "standardebooks" ? (sites - 1) + " knygų" : (x.id === "steam" || x.id === "pcgamingwiki" || x.id === "hackernews" || x.id === "github") ? "1 svetainė" : sites + " kalb" + (sites % 10 === 1 && sites % 100 !== 11 ? "a" : sites % 10 >= 2 && sites % 10 <= 9 && (sites % 100 < 11 || sites % 100 > 19) ? "os" : "ų") +
         (x.id !== p.id && here ? " · yra ir " + siteName(here[0]).toLowerCase() : "")));
       el("small", (t.all ? "≈" + bigNum(t.all) + " straipsnių · ištrinta " + sharePct(t.share) : "straipsnių skaičius kraunamas…") +
         (t.gone ? " (" + t.gone.toLocaleString("lt-LT") + ")" : "")).className = "ptot";
