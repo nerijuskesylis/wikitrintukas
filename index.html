@@ -140,6 +140,15 @@
   .rbox.cur { background:#eaf3ff; }
   .rbtn { display:block; width:100%; text-align:left; background:#fff; line-height:1.35; white-space:normal !important; }
   .rbtn small { display:block; font-weight:400; font-size:11px; color:var(--mute); }
+  #projBox, #langBox { display:flex; align-items:center; gap:4px; }
+  #langBox { flex:0 1 300px; min-width:230px; }
+  #projBox { min-width:215px; }
+  #projBox > button, #langBox > button { flex:1 1 auto; min-width:0; width:auto; }
+  .hadd { flex:none; display:flex; align-items:center; gap:3px; }
+  .hadd[hidden] { display:none; }
+  .hadd .lnote { display:none; }
+  .hadd .lcount { width:58px; }
+  @media (max-width: 900px) { .hadd { gap:2px; } .hadd .lcount { width:50px; height:30px; padding:0 0 0 4px; font-size:14px; } .hadd .lplus { min-width:26px; height:26px; line-height:24px; font-size:16px; padding:0; } #projBox, #langBox { gap:2px; } }
   .rplus { display:flex; align-items:center; gap:6px; margin-top:8px; }
   .rplus .rlab { flex:none; font-size:11px; color:var(--mute); }
   .rplus .lnote { flex:1; min-width:0; }
@@ -399,18 +408,18 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v160 · atnaujinta 2026-12-15 11:44</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v161 · atnaujinta 2026-12-16 07:16</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
     <label class="bankSw" title="Naudoti ×2 laiką: kol įjungta, trintukai trina pasirinktą kartų greičiau (nustatymuose). Išjungus, laikas neeikvojamas."><input type="checkbox" id="boostTop"><span>Naudoti</span></label>
   </div>
   <div id="projBox">
-    <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button>
+    <button type="button" id="proj" title="Ką trinti: Wikipedia, Wikisource, Fandom…" aria-haspopup="true" aria-expanded="false">📖 Wikipedia ▾</button><span class="hadd" id="projAdd" hidden></span>
     <div id="projPanel" hidden><div id="projList"></div></div>
   </div>
   <div id="langBox">
-    <button type="button" id="lang" title="Kalba" aria-haspopup="true" aria-expanded="false">Kalba ▾</button>
+    <button type="button" id="lang" title="Kalba" aria-haspopup="true" aria-expanded="false">Kalba ▾</button><span class="hadd" id="langAdd" hidden></span>
     <div id="langPanel" hidden>
       <div id="langRand"></div>
       <input type="search" id="langFind" placeholder="Ieškoti kalbos…" autocomplete="off">
@@ -427,7 +436,7 @@
   </div>
 
   <button type="button" id="startBtn" title="Pradėti straipsniai" hidden>📂 <b>0</b></button>
-  <button id="orig" disabled title="Atveria tikrą šį straipsnį originalioje svetainėje naujame skirtuke">↗<span class="lbl"> Eiti į originalų straipsnį</span></button>
+  <button id="orig" disabled title="Eiti į originalų straipsnį: atveria tikrą šį straipsnį originalioje svetainėje naujame skirtuke" aria-label="Eiti į originalų straipsnį">↗</button>
   <div class="head-stats"><div id="wikiLeft">–</div><div>Sunaikinta straipsnių: <b id="destroyed">0</b></div></div>
   <div id="setBox">
     <button type="button" id="dieBtn" title="Naujas atsitiktinis straipsnis" aria-label="Naujas atsitiktinis straipsnis">🎲</button>
@@ -3573,6 +3582,7 @@
     var everything = !!S.rand && S.rand.proj === "all";
     var label = (randomOn() && !everything ? "🎲 " : "") + langName(mine).split(" – ")[0] + " · " + donePct(S.lang) + " ▾";
     if ($("lang").textContent !== label) $("lang").textContent = label;
+    buildHeadAdd();
     var title = everything ? "Visų šaltinių Random režime kalba parenkama atsitiktinai" : fandom ? "Fandom wiki" : own ? "Svetainė" : "Kalba";
     if ($("lang").title !== title) $("lang").title = title;
     if ($("lang").disabled !== everything) $("lang").disabled = everything;
@@ -3785,9 +3795,34 @@
   }
   function setPlus(code, mark, note) {
     addMark[code] = mark; addNote[code] = note;
+    var hd = $("langAdd"); if (hd && hd.dataset.code === code && hd.firstChild) { hd.querySelector(".lplus").textContent = mark || "+"; hd.title = note || ""; }
     var row = document.querySelector('#langList .lrow[data-code="' + code + '"]');
     if (!row) return;
     row.querySelector(".lplus").textContent = mark || "+"; row.querySelector(".lnote").textContent = note || "";
+  }
+  /* viršutinėje juostoje prie temos ir kalbos – skaičius ir „+“: pridėti į pradėtus neatidarant sąrašų */
+  var headSig = "";
+  function buildHeadAdd() {
+    var everything = !!S.rand && S.rand.proj === "all", l = S.lang, scope = everything ? "all" : projOf(l), key = "rand:" + scope;
+    var avail = Math.max(0, cnt(l) - played(l)), sig = [l, scope, everything, avail, addCount[key], addCount[l]].join("|");
+    if (sig === headSig) return; headSig = sig;
+    function make(host, cur, avl, what, go, isLang) {
+      host.textContent = "";
+      var many = document.createElement("select"), plus = document.createElement("span"), note = document.createElement("span");
+      many.className = "lcount"; fillCounts(many, cur, avl); many.title = "Kiek " + what + " pridėti į pradėtus straipsnius"; many.setAttribute("aria-label", many.title);
+      many.oninput = function () { if (isLang) { addCount[l] = many.value; [].forEach.call(document.querySelectorAll('#langList .lrow[data-code="' + l + '"] .lcount'), function (b) { b.value = many.value; }); } else { addCount[key] = many.value; [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"] .lcount'), function (b) { b.value = many.value; }); } };
+      many.onclick = many.onmousedown = many.onfocus = function (ev) { ev.stopPropagation(); };
+      plus.className = "lplus"; plus.setAttribute("role", "button"); plus.title = "Pridėti " + what + " į pradėtus straipsnius, neatidarant sąrašo";
+      plus.textContent = (isLang ? addMark[l] : addMark[key]) || "+";
+      plus.onclick = function (ev) { ev.stopPropagation(); go(); };
+      note.className = "lnote";
+      host.appendChild(many); host.appendChild(plus); host.appendChild(note);
+    }
+    var ph = $("projAdd"), lh = $("langAdd");
+    ph.hidden = false; ph.dataset.scope = scope; delete ph.dataset.code;
+    make(ph, addCount[key], 0, everything ? "atsitiktinių straipsnių iš visų šaltinių" : "atsitiktinių šios temos straipsnių", function () { addStartedRandom(scope); }, false);
+    lh.hidden = everything; lh.dataset.code = l; delete lh.dataset.scope;
+    if (!everything) make(lh, addCount[l], avail, "atsitiktinių šios kalbos (wiki) straipsnių", function () { addStarted(l); }, true);
   }
   /* įrašo n atsitiktinių (nesunaikintų ir dar nepradėtų) straipsnių; n – iš skaičiaus laukelio prie „+“, daugiausia STARTED_MAX (tiek telpa į sąrašą) */
   /* įrašo iki n atsitiktinių (nesunaikintų ir dar nepradėtų) vienos svetainės straipsnių į pradėtus; onAdd(k) – po kiekvieno pridėto.
@@ -3883,13 +3918,13 @@
   /* „+“ prie Random (visų šaltinių ar vieno šaltinio): kiekvienas iš n straipsnių imamas iš atsitiktinės to šaltinio kalbos ar temos (pagal pasirinktą sunkumą) */
   function setRandPlus(scope, mark, note) {
     var key = "rand:" + scope; addMark[key] = mark; addNote[key] = note;
-    [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"]'), function (r) { r.querySelector(".lplus").textContent = mark || "+"; r.querySelector(".lnote").textContent = note || ""; });
+    [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"], .hadd[data-scope="' + scope + '"]'), function (r) { r.querySelector(".lplus").textContent = mark || "+"; r.querySelector(".lnote").textContent = note || ""; if (r.classList.contains("hadd")) r.title = note || ""; });
   }
   function addStartedRandom(scope) {
     var key = "rand:" + scope;
     if (addBusy[key]) return;
     var n = addCount[key] === "max" ? STARTED_MAX : Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[key]) || 1)); if (addCount[key] !== "max") addCount[key] = n;
-    [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"] .lcount'), function (b) { b.value = addCount[key]; });
+    [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"] .lcount, .hadd[data-scope="' + scope + '"] .lcount'), function (b) { b.value = addCount[key]; });
     addBusy[key] = true; setRandPlus(scope, "…", "Pridedama: 0 / " + n);
     var level = shownLevel(scope), added = 0, fails = 0, lastErr = "";
     function pools() {
@@ -3972,6 +4007,7 @@
     var p = project(projOf(S.lang)), everything = !!S.rand && S.rand.proj === "all";
     var label = (everything ? "🎲 Random: " : p.icon + " ") + p.name + " ▾";
     if ($("proj").textContent !== label) $("proj").textContent = label;
+    buildHeadAdd();
     if ($("projPanel").hidden) return;
     var box = $("projList"); box.textContent = "";
     box.appendChild(randomBox("all", "Atsitiktinė užduotis iš visų šaltinių, nuo Wikipedia iki Stack Exchange"));
