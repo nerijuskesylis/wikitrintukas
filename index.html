@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v172 · atnaujinta 2026-12-16 12:50</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v173 · atnaujinta 2026-12-16 13:20</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3350,7 +3350,7 @@
         if (window.matchMedia("(max-width: 900px)").matches) wrapWide();
         if (S.back && !(S.back.to === S.lang && S.back.tt === norm(t))) S.back = null;      // nuėjus prie kito straipsnio grįžimas pamirštamas
         /* straipsnis ruošiamas dalimis (žr. chunked), kad didelis nepakabintų puslapio; kol ruošiamas, jis paslėptas (matuoti galima ir paslėptam) */
-        body.style.visibility = "hidden"; lp.prepOn = true; lp.prep = 0;
+        body.style.visibility = "hidden"; lp.prepOn = true; lp.prep = 0; hpKey = t;
         return collect(lp, function () { return my !== seq; }).then(function () {
           body.style.visibility = "";
           if (my !== seq) return;
@@ -3854,10 +3854,14 @@
     return seen && seen.l >= 300 ? seen.h / seen.l : hp;          // kai kalba jau žaista, galioja tikras straipsnių raidžių sunkumas
   }
   /* iš atidaryto straipsnio žodžių įsimenama, kiek gyvybių vidutiniškai turi tikra šios svetainės raidė (Fandom wiki kalba dažnai nurodyta „en“, nors tekstas kitoks) */
+  var hpKey = "";
   function seeHp() {
     var l = 0, h = 0;
     items.forEach(function (it) { if (it.word) { var ls = it.word.match(/\p{L}/gu); if (ls) { l += ls.length; h += codes(ls.join("")); } } });
     if (l < 50) return;
+    var done = (S.hpSeenA || (S.hpSeenA = {}))[S.lang] || (S.hpSeenA[S.lang] = []), hk = norm(hpKey || "");          // kiekvieno straipsnio raidės skaičiuojamos tik vieną kartą (kartotinis atidarymas sunkumo nekeičia)
+    if (hk && done.indexOf(hk) >= 0) return;
+    if (hk) { done.push(hk); if (done.length > 400) done.shift(); }
     if (!S.hpSeen) S.hpSeen = {};
     var s = S.hpSeen[S.lang] || (S.hpSeen[S.lang] = { l: 0, h: 0 });
     s.l += l; s.h += h;
