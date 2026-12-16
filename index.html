@@ -253,7 +253,8 @@
   .box { border:1px solid var(--line); background:var(--soft); border-radius:2px; padding:12px; margin-bottom:12px; }
   .money { font:700 30px/1.1 "Segoe UI", sans-serif; font-variant-numeric:tabular-nums; }
   .sub { font-size:12px; color:var(--mute); }
-  #recent { margin:4px 0 2px; padding:3px 7px; border-radius:5px; background:#e8f5ec; color:#14663a; font-size:12px; font-weight:600; line-height:1.4; animation:recentIn .25s ease-out; }
+  #moneyBox { position:relative; }
+  #recent { position:absolute; top:10px; right:12px; max-width:48%; padding:3px 9px; border-radius:12px; background:#e8f5ec; color:#14663a; font-size:13px; font-weight:700; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; animation:recentIn .25s ease-out; }
   #recent[hidden] { display:none; }
   @keyframes recentIn { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:none; } }
   h5 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
@@ -411,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v163 · atnaujinta 2026-12-16 09:20</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v164 · atnaujinta 2026-12-16 09:30</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2600,23 +2601,19 @@
       o.connect(g); g.connect(a.destination); o.start(st); o.stop(st + len + 0.05);
     });
   }
-  /* trumpalaikiai pranešimai po pinigų suma šoninėje juostoje: kiekvienas laikosi 5 sekundes */
-  var recent = [], recentTimer = 0;
-  function drawRecent() {
-    var now = Date.now(), el = $("recent"); recent = recent.filter(function (x) { return x.end > now; });
-    el.textContent = "";
-    recent.forEach(function (x) { var d = document.createElement("div"); d.textContent = x.text; el.appendChild(d); });
-    el.hidden = !recent.length;
-    clearTimeout(recentTimer);
-    if (recent.length) recentTimer = setTimeout(drawRecent, Math.max(100, Math.min.apply(null, recent.map(function (x) { return x.end; })) - now + 30));
+  /* gauti greičio bonusai rodomi dešinėje nuo pinigų sumos po vieną: kiekvienas 5 sekundes, kiti laukia eilėje */
+  var recentQ = [], recentTimer = 0, recentOn = false;
+  function showNextRecent() {
+    var el = $("recent");
+    if (!recentQ.length) { recentOn = false; el.hidden = true; el.textContent = ""; return; }
+    recentOn = true; el.hidden = false; el.textContent = recentQ.shift();
+    el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
+    recentTimer = setTimeout(showNextRecent, 5000);
   }
-  function notify(lines) {
-    var end = Date.now() + 5000;
-    lines.forEach(function (t) { recent.push({ text: t, end: end }); });
-    if (recent.length > 8) recent = recent.slice(-8);
-    drawRecent();
-  }
-  var BOOST_PER = 100000;       // kiek straipsnio gyvybių duoda 1 sekundę greičio ×2 laiko
+  function notify(text) {
+    if (recentQ.length < 40) recentQ.push(text);
+    if (!recentOn) showNextRecent();
+  }  var BOOST_PER = 100000;       // kiek straipsnio gyvybių duoda 1 sekundę greičio ×2 laiko
   function finished() {
     if (!current || current.done) return;
     current.done = true; left = 0;
@@ -2633,11 +2630,6 @@
     var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
     S.back = null;
     save();
-    var got = ["💰 +" + fmt(r.lang + r.total + r.count) + " premija už straipsnį"];          // pranešimas po pinigų suma: kokie bonusai gauti (rodomas ~5 s)
-    if (boost > 0) got.push("⚡ +" + boost.toLocaleString("lt-LT", { maximumFractionDigits: 1 }) + " s greičio ×2 laiko");
-    ups.slice(0, 3).forEach(function (u) { got.push("📈 " + u[0] + ": +" + u[1] + " % → +" + u[2] + " %"); });
-    if (ups.length > 3) got.push("📈 …ir dar " + (ups.length - 3) + " greičio bonusai");
-    notify(got);
     if (!auto) showEnded(S.ended[S.lang], back);
     render(); showStats();
     doneSound();
@@ -4203,7 +4195,11 @@
   /* įrašo smūgį į apskaitą */
   function record(it, before) {
     var was = before / it.max, now = it.hp / it.max, dead = it.hp <= 0;
-    var count = function (c) { T.chars[c] = (T.chars[c] || 0) + 1; charSum++; };      // ištrintas simbolis įrašomas į bendrą simbolių sąrašą
+    var b0 = { px: bonus(T.px, "px"), box: bonus(T.boxPx, "boxPx"), line: bonus(T.linePx, "linePx"), all: bonus(charSum, "chars") };
+    var count = function (c) {      // ištrintas simbolis įrašomas į bendrą simbolių sąrašą
+      var cb = bonus(T.chars[c], "char"); T.chars[c] = (T.chars[c] || 0) + 1; charSum++;
+      if (bonus(T.chars[c], "char") > cb) notify(c + " +" + (bonus(T.chars[c], "char") - cb) + "%");          // gautas bonusas – iškart pranešama
+    };
     if (it.word) {
       split(it);
       it.order.slice(hiddenCount(it, was), hiddenCount(it, now)).forEach(function (i) { count(it.chars[i]); });
@@ -4220,6 +4216,7 @@
       var n2 = it.mark.length;
       it.mark.slice(n2 - Math.ceil(n2 * was), n2 - Math.ceil(n2 * now)).forEach(count);
     }
+    [["Nuotraukų pikseliai", b0.px, bonus(T.px, "px")], ["Rėmeliai", b0.box, bonus(T.boxPx, "boxPx")], ["Linijos", b0.line, bonus(T.linePx, "linePx")], ["Visi simboliai", b0.all, bonus(charSum, "chars")]].forEach(function (x) { if (x[2] > x[1]) notify(x[0] + " +" + (x[2] - x[1]) + "%"); });
     statsChanged = true;
   }
   function drawStats() {
