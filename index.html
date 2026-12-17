@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v175 · atnaujinta 2026-12-17 07:47</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v176 · atnaujinta 2026-12-17 07:53</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -587,7 +587,16 @@
   }
 
   /* pradėtų (dar nebaigtų) straipsnių progresas: ištrintų taikinių atkarpos "r" ir apgadintų taikinių padaryta žala "d"; po 100 naujausių kiekvienai kalbai */
-  var STARTED_MAX = 100, dirty = false;
+  var STARTED_MAX = 100, dirty = false;          // STARTED_MAX – tiek pradėtų straipsnių iš viso (visose kalbose kartu)
+  function startedTotal() { return Object.keys(S.prog || {}).reduce(function (sum, l) { return sum + Object.keys(S.prog[l]).length; }, 0); }
+  /* perpildžius sąrašą (pvz. pradėjus straipsnį, kai jau yra 100) išmetami seniausi dar NELIESTI įrašai; bent kiek trinti niekada neišmetami */
+  function trimStarted(keep) {
+    var over = startedTotal() - STARTED_MAX;
+    if (over <= 0) return;
+    var idle = [];
+    Object.keys(S.prog).forEach(function (l) { Object.keys(S.prog[l]).forEach(function (k) { var e = S.prog[l][k]; if (e !== keep && !(e.r || []).length && !(e.d || []).length) idle.push({ l: l, k: k, ts: e.ts || 0 }); }); });
+    idle.sort(function (a, b) { return a.ts - b.ts; }).slice(0, over).forEach(function (x) { delete S.prog[x.l][x.k]; });
+  }
   var HP_V = 3;        // gyvybių skaičiavimo versija (2: žodžiams Unicode numeriai, nuotraukoms, linijoms ir rėmeliams pikseliai; 3: rėmeliams 10 kartų mažiau)
   if (!S.prog) S.prog = {};
   var PROG_V = 2;      // keičiasi, kai pasikeičia taikinių sąrašas (2: rėmeliai gavo gyvybes); senesnis progresas nebetinka ir išmetamas
@@ -604,7 +613,7 @@
     }
     var all = started();
     all[norm(current.title)] = { v: PROG_V, u: HP_V, t: current.title, n: current.name, r: r, d: d, pct: (1 - left / full) * 100, b: Math.round(current.bst || 0), ts: (all[norm(current.title)] || {}).ts || Date.now() };          // vieta sąraše nekeičiama: pradėtas straipsnis lieka ten, kur buvo
-    Object.keys(all).sort(function (a, b) { return all[b].ts - all[a].ts; }).slice(STARTED_MAX).forEach(function (k) { delete all[k]; });
+    trimStarted(all[norm(current.title)]);
     dirty = false;
   }
   /* atidarius pradėtą straipsnį atkuriama tai, kas jame jau buvo ištrinta (premijos ir raidės antrą kartą neduodamos) */
@@ -4024,7 +4033,7 @@
      Grąžina pridėtų pavadinimų sąrašą; klaidos atveju atmeta su e.names (jau pridėti) */
   function addArticles(l, n, onAdd, maxStalls) {
     var all = S.prog[l] || (S.prog[l] = {}), names = [], stalls = 0, ids2 = /^(devto|stackexchange|arxiv|standardebooks|europepmc|hackernews|archive|github)$/.test(projOf(l));
-    var room = Math.max(0, STARTED_MAX - Object.keys(all).length), want = Math.min(n, room);          // vienos kalbos riba – STARTED_MAX pradėtų: telpa tik tiek, kiek liko laisvų vietų (jau pradėti niekada netrinami)
+    var room = Math.max(0, STARTED_MAX - startedTotal()), want = Math.min(n, room);          // bendra riba – STARTED_MAX pradėtų: telpa tik tiek, kiek liko laisvų vietų (jau pradėti niekada netrinami)
     if (!want) { var none = []; none.full = true; return Promise.resolve(none); }
     names.limited = want < n;
     var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -4043,13 +4052,13 @@
       });
     }
     function add(p) {
+      if (startedTotal() >= STARTED_MAX) { names.limited = true; return; }
       all[norm(p.title, l)] = { v: PROG_V, u: HP_V, t: p.title, n: p.name, r: [], d: [], pct: 0, ts: Date.now() + names.length };
       names.push(p.name);
-      Object.keys(all).sort(function (a, b) { return all[b].ts - all[a].ts; }).slice(STARTED_MAX).forEach(function (k) { delete all[k]; });
       if (onAdd) onAdd(names.length);
     }
     function more() {
-      if (names.length >= want || names.exhausted) return;
+      if (names.length >= want || names.exhausted || startedTotal() >= STARTED_MAX) return;
       if (stalls > (maxStalls == null ? 8 : maxStalls)) throw new Error("rasta tik " + names.length + " iš " + n);          // nutraukiama tik kai keli ratai iš eilės nieko nepridėjo
       var before = names.length;
       /* maža Vikipedija, kurioje beveik viskas sunaikinta: atsitiktinė paieška likusių neberanda, todėl imamas visas puslapių sąrašas */
@@ -4060,7 +4069,7 @@
         var chain = Promise.resolve();
         ids.filter(fresh).forEach(function (id) {
           chain = chain.then(function () {
-            if (names.length >= want) return;
+            if (names.length >= want || startedTotal() >= STARTED_MAX) return;
             return describe(id).then(function (p) { if (p && fresh(p.title)) add(p); });
           });
         });
@@ -4082,7 +4091,7 @@
       addBusy[l] = true; setPlus(l, "…", "Skaičiuojama, kiek galima pridėti…");
       return maxFor(l).then(function (k) {
         addBusy[l] = false;
-        if (k < 1) { var all0 = S.prog[l] || {}, full0 = Object.keys(all0).length >= STARTED_MAX; setPlus(l, "!", full0 ? "Šioje kalboje jau yra " + STARTED_MAX + " pradėtų straipsnių (riba)" : "Nesunaikintų ir dar nepradėtų straipsnių nebėra"); setTimeout(function () { if (addMark[l] === "!") setPlus(l, "", ""); }, 6000); return; }
+        if (k < 1) { var full0 = startedTotal() >= STARTED_MAX; setPlus(l, "!", full0 ? "Jau yra " + STARTED_MAX + " pradėtų straipsnių (riba)" : "Nesunaikintų ir dar nepradėtų straipsnių nebėra"); setTimeout(function () { if (addMark[l] === "!") setPlus(l, "", ""); }, 6000); return; }
         runAdd(l, k);
       });
     }
@@ -4090,7 +4099,7 @@
   }
   /* kiek straipsnių šiai svetainei galima pridėti: laisvos vietos pradėtų sąraše, o mažoms wiki – ir likusių nesunaikintų bei nepradėtų skaičius */
   function maxFor(l) {
-    var all = S.prog[l] || {}, room = Math.max(0, STARTED_MAX - Object.keys(all).length);
+    var all = S.prog[l] || {}, room = Math.max(0, STARTED_MAX - startedTotal());
     if (!room) return Promise.resolve(0);
     if (!(isMW(projOf(l)) && cnt(l) > 0 && cnt(l) <= SMALL)) return Promise.resolve(room);
     return Promise.race([listAll(l), new Promise(function (ok, no) { setTimeout(function () { no(new Error("laikas")); }, 60000); })]).then(function (list) {
@@ -4102,9 +4111,9 @@
     addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
     function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
     addArticles(l, n, function (k) { if (n > 1) setPlus(l, "…", "Pridedama: " + k + " / " + n); }).then(function (names) {
-      if (names.full) return finish("!", "Šioje kalboje jau yra " + STARTED_MAX + " pradėtų straipsnių (riba)", 6000);
+      if (names.full) return finish("!", "Jau yra " + STARTED_MAX + " pradėtų straipsnių (riba)", 6000);
       if (!names.length) return finish("!", "Nesunaikintų ir dar nepradėtų straipsnių nebėra", 6000);
-      finish("✔", (names.length === 1 ? "Pridėta: " + names[0] : "Pridėta straipsnių: " + names.length) + (names.exhausted && names.length < n ? " (daugiau nebėra)" : names.limited ? " (riba " + STARTED_MAX + " šiai kalbai)" : ""), 5000);
+      finish("✔", (names.length === 1 ? "Pridėta: " + names[0] : "Pridėta straipsnių: " + names.length) + (names.exhausted && names.length < n ? " (daugiau nebėra)" : names.limited ? " (riba – " + STARTED_MAX + " pradėtų)" : ""), 5000);
     }, function (e) {
       var names = e.names || [], why = e && e.quota ? "Stack Exchange šiandien daugiau užklausų neleidžia" : "Nepavyko: " + (e && e.message || "klaida");
       finish(names.length ? "✔" : "!", (names.length ? "Pridėta " + names.length + " iš " + n + ". " : "") + why, 6000);
@@ -4120,6 +4129,9 @@
     if (addBusy[key]) return;
     var n = (addCount[key] || "max") === "max" ? STARTED_MAX : Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[key]) || 1)); addCount[key] = (addCount[key] || "max") === "max" ? "max" : n;
     [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"] .lcount, .hadd[data-scope="' + scope + '"] .lcount'), function (b) { b.value = addCount[key]; });
+    var room = STARTED_MAX - startedTotal();
+    if (room <= 0) { setRandPlus(scope, "!", "Jau yra " + STARTED_MAX + " pradėtų straipsnių (riba)"); setTimeout(function () { if (addMark[key] === "!") setRandPlus(scope, "", ""); }, 6000); return; }
+    n = Math.min(n, room);
     addBusy[key] = true; setRandPlus(scope, "…", "Pridedama: 0 / " + n);
     var level = shownLevel(scope), added = 0, fails = 0, lastErr = "";
     function pools() {
@@ -4130,7 +4142,7 @@
     var inflight = 0, dead = false, workers = scope === "all" ? 3 : /^(devto|stackexchange|arxiv|europepmc|archive|github)$/.test(scope) ? 1 : 4;
     function say() { setRandPlus(scope, "…", "Pridedama: " + added + " / " + n + (fails ? " (praleista svetainių: " + fails + ")" : "")); }
     function worker() {
-      if (dead || added + inflight >= n) return;
+      if (dead || added + inflight >= n || startedTotal() >= STARTED_MAX) return;
       if (fails >= 20 + n) { dead = true; throw new Error(lastErr || "per daug nesėkmių"); }
       var ps = pools(); if (!ps.length) { dead = true; throw new Error("tokio sunkumo svetainių nėra"); }
       var site = anyOf(anyOf(ps));
