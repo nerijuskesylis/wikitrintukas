@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v173 · atnaujinta 2026-12-16 13:20</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v174 · atnaujinta 2026-12-17 07:33</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2099,13 +2099,15 @@
      tada visi pakeitimai), nes kiekvienas pakeitimas tarp matavimų verčia naršyklę iš naujo skaičiuoti visą išdėstymą. */
   function chunked(list, fn, prog, stop) {
     return new Promise(function (ok, fail) {
-      var i = 0;
+      var i = 0, paused = 0;
       (function run() {
         if (stop && stop()) return ok();
-        var end = performance.now() + 10;
+        /* dideliame straipsnyje naršyklė po kiekvienos dalies iš naujo skaičiuoja visą išdėstymą (telefone – šimtus ms), todėl dalis
+           pailginama pagal tai, kiek truko pertrauka: kuo lėčiau piešiama, tuo daugiau nuveikiama tarp piešimų */
+        var now = performance.now(), end = now + Math.max(10, Math.min(400, paused ? (now - paused) * 3 : 0));
         try { while (i < list.length) { fn(list[i], i); i++; if (performance.now() > end) break; } } catch (e) { return fail(e); }
         if (prog) prog(list.length ? i / list.length : 1);
-        if (i < list.length) setTimeout(run, 0); else ok();
+        if (i < list.length) { paused = performance.now(); setTimeout(run, 0); } else ok();
       })();
     });
   }
@@ -2248,6 +2250,22 @@
     var upward = function (el) { for (var c = el.lastElementChild; c; c = c.previousElementSibling) upward(c); if (el._item) back.push(el._item); };
     [body, $("title")].forEach(function (top) { for (var c = top.lastElementChild; c; c = c.previousElementSibling) upward(c); });
     pool = items.slice(); randomItem = null;
+    lazyBlocks();
+  }
+  /* telefone dideliame straipsnyje nematomi blokai (pastraipos, sąrašai, lentelės) neperpiešiami (content-visibility), todėl trinant mažiau stringa.
+     Įjungiama tik paruošus taikinius: blokų aukščiai jau išmatuoti, todėl puslapis nešokinėja. Blokai su brauktiniais (.wline) praleidžiami – būtų nukirpti. */
+  var LAZY_TAGS = /^(P|UL|OL|DL|TABLE|BLOCKQUOTE|PRE|DIV)$/;
+  function lazyBlocks() {
+    if (items.length < 3000 || !window.matchMedia("(max-width: 900px)").matches || !window.CSS || !CSS.supports("content-visibility", "auto")) return;
+    var els = [].filter.call(body.querySelectorAll(":scope > *, :scope > div > *"), function (e) {
+      return LAZY_TAGS.test(e.tagName) && !e.querySelector(":scope > p, :scope > div > p, .wline");
+    });
+    var heights = els.map(function (e) { return e.getBoundingClientRect().height; });          // pirma visi matavimai, tik tada keitimai
+    els.forEach(function (e, i) {
+      if (!(heights[i] > 0)) return;
+      e.style.containIntrinsicSize = "auto " + Math.round(heights[i]) + "px";
+      e.style.contentVisibility = "auto";
+    });
   }
   function eachBox(el, f) { for (var p = el.parentElement; p && p !== root; p = p.parentElement) f(p); }
   function resetPage() {
@@ -2594,7 +2612,7 @@
     return nextTarget();
   }
   function showBar() {
-    var w = workerItem();
+    var w = loading ? null : workerItem();          // ruošiant straipsnį juostos nematuojamos: kiekvienas matavimas verstų perskaičiuoti visą išdėstymą
     placeBar($("hpbar"), hover, true);
     placeBar($("wbar"), w === hover ? null : w, false);
     placeFrame($("hframe"), hover);
@@ -3922,7 +3940,8 @@
     seq++; clearTimeout(retryTimer); loading = false; queue = []; backoff = 0;       // nutraukiama, kas dar buvo kraunama
     snapshot(); showPick(); save(); buildProj(); showStats();       // užduotis nepradedama – pradedama mygtuku
   }
-  function fmtTimes(t) { return t.toLocaleString("lt-LT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }       // sunkumo daugiklis su viena dešimtaine: ×10,1
+  var timesFmt = new Intl.NumberFormat("lt-LT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });       // formatuoklis sukuriamas vieną kartą (kviečiama 10 kartų per sekundę)
+  function fmtTimes(t) { return timesFmt.format(t); }       // sunkumo daugiklis su viena dešimtaine: ×10,1
   function difficulty(l) {
     var hp = letterHp(l), level = levelOf(l), times = Math.round(hp / LATIN_HP * 10) / 10;
     var x = document.createElement("span");
@@ -4744,6 +4763,7 @@
   var sbGeom = null, sbQueued = false;
   function sbUpdate() {
     sbQueued = false;
+    if (loading) return;          // ruošiant straipsnį matavimas verstų perskaičiuoti visą išdėstymą
     if (getComputedStyle(sbar).display === "none") return;
     var top = document.querySelector("header").getBoundingClientRect().bottom, side = $("side"), bottom = window.innerHeight;
     if (side && getComputedStyle(side).position === "fixed") bottom = Math.min(bottom, side.getBoundingClientRect().top);       // virš apatinio skydelio
@@ -4780,7 +4800,7 @@
   var last = Date.now(), acc = 0, lastScroll = 0, CATCH_UP = 3600;
   function step() {
     var now = Date.now(), dt = Math.max(0, Math.min(CATCH_UP, (now - last) / 1000)); last = now;
-    retryImages(now);
+    if (!loading) retryImages(now);
     if (current && !current.done) {
       /* įjungus pagreitinimą (×m) – m kartų greičiau, bet tik tiek, kiek sukaupta bonuso laiko. Jis eikvojamas proporcingai greičiui: m/2 sekundės per sekundę
          (×2 – po sekundę per sekundę, ×10 – po 5), todėl didesnis greitis sukauptą laiką išnaudoja greičiau */
@@ -4811,7 +4831,15 @@
     clock.onmessage = function () { if (document.hidden) step(); };
   } catch (e) {}
   document.addEventListener("visibilitychange", step);
-  setInterval(save, 3000);
+  /* daug pradėtų straipsnių turintis progresas įrašomas ilgiau (telefone – pastebimas trūktelėjimas), todėl tada jis įrašomas rečiau: kuo lėtesnis
+     įrašymas, tuo ilgesnė pertrauka (3–20 s). Uždarant ar paslepiant puslapį įrašoma visada */
+  var saveCost = 0, savedAt = Date.now();
+  function autoSave() {
+    if (Date.now() - savedAt < Math.max(3000, Math.min(20000, saveCost * 250))) return;
+    var t = performance.now(); save(); saveCost = performance.now() - t; savedAt = Date.now();
+  }
+  setInterval(autoSave, 1000);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
   window.addEventListener("pagehide", save);
   /* kol trinama, ekranas negęsta ir telefonas neužmiega (Wake Lock); baigus straipsnį ar išėjus iš puslapio – vėl gali užmigti */
   var wake = null, wakeAsking = false;
