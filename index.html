@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v176 · atnaujinta 2026-12-17 07:53</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v177 · atnaujinta 2026-12-17 08:23</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3779,7 +3779,7 @@
     if (!list.some(function (l) { return l[0] === S.lang; })) list.push([S.lang, codeOf(S.lang), codeOf(S.lang), "ltr"]);
     var mine = list.filter(function (l) { return l[0] === S.lang; })[0];
     var everything = !!S.rand && S.rand.proj === "all";
-    var label = (randomOn() && !everything ? "🎲 " : "") + langName(mine).split(" – ")[0] + " · " + donePct(S.lang) + " ▾";
+    var label = (randomOn() && !everything ? (current ? "🎲 Random: " : "🎲 Random ▾") : "") + (randomOn() && !everything && !current ? "" : langName(mine).split(" – ")[0] + " · " + donePct(S.lang) + " ▾");
     if ($("lang").textContent !== label) $("lang").textContent = label;
     buildHeadAdd();
     var title = everything ? "Visų šaltinių Random režime kalba parenkama atsitiktinai" : fandom ? "Fandom wiki" : own ? "Svetainė" : "Kalba";
@@ -4008,7 +4008,7 @@
   var headSig = "";
   function buildHeadAdd() {
     var everything = !!S.rand && S.rand.proj === "all", l = S.lang, scope = everything ? "all" : projOf(l), key = "rand:" + scope;
-    var avail = Math.max(0, cnt(l) - played(l)), sig = [l, scope, everything, avail, addCount[key], addCount[l]].join("|");
+    var avail = Math.max(0, cnt(l) - played(l)), sig = [l, scope, everything, randomOn(), avail, addCount[key], addCount[l]].join("|");
     if (sig === headSig) return; headSig = sig;
     function make(host, cur, avl, what, go, isLang) {
       host.textContent = "";
@@ -4026,7 +4026,10 @@
     ph.hidden = false; ph.dataset.scope = scope; delete ph.dataset.code;
     make(ph, addCount[key], 0, everything ? "atsitiktinių straipsnių iš visų šaltinių" : "atsitiktinių šios temos straipsnių", function () { addStartedRandom(scope); }, false);
     lh.hidden = everything; lh.dataset.code = l; delete lh.dataset.scope;
-    if (!everything) make(lh, addCount[l], avail, "atsitiktinių šios kalbos (wiki) straipsnių", function () { addStarted(l); }, true);
+    if (!everything && randomOn()) {          // temoje įjungtas Random: „+“ prie kalbos prideda atsitiktinius iš visos temos, o ne tik iš paskutinės atidarytos kalbos
+      delete lh.dataset.code; lh.dataset.scope = scope;
+      make(lh, addCount[key], 0, "atsitiktinių šios temos straipsnių (Random)", function () { addStartedRandom(scope); }, false);
+    } else if (!everything) make(lh, addCount[l], avail, "atsitiktinių šios kalbos (wiki) straipsnių", function () { addStarted(l); }, true);
   }
   /* įrašo n atsitiktinių (nesunaikintų ir dar nepradėtų) straipsnių; n – iš skaičiaus laukelio prie „+“, daugiausia STARTED_MAX (tiek telpa į sąrašą) */
   /* įrašo iki n atsitiktinių (nesunaikintų ir dar nepradėtų) vienos svetainės straipsnių į pradėtus; onAdd(k) – po kiekvieno pridėto.
