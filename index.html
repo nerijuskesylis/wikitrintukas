@@ -61,9 +61,6 @@
   .w.dmg { background-image:linear-gradient(90deg, #1d4ed8 var(--hp), #c7d2fe var(--hp)); background-size:100% 3px; background-position:0 100%; background-repeat:no-repeat; }
   .w i { font-style:inherit; }
   .w i.x { visibility:hidden; }
-  /* kompiuteryje ištrinama raidė ir žodis neišnyksta staiga, o trumpai išblunka (telefone – be to, kad nestrigtų) */
-  @keyframes wfade { from { opacity:1; visibility:visible; } to { opacity:0; visibility:hidden; } }
-  @media (hover:hover) and (pointer:fine) { .w i.x.f, .w.out { animation:wfade .25s linear forwards; } }
   /* gyvybių juostos: #hpbar – po pele, #wbar – ties taikiniu, kurį trina darbininkai */
   .hp { position:fixed; left:0; top:0; z-index:8; height:15px; border-radius:4px; background:#172554; overflow:hidden; pointer-events:none; box-shadow:0 1px 5px rgba(0,0,0,.3); }
   .hp[hidden] { display:none; }
@@ -417,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v178 · atnaujinta 2026-12-17 09:29</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v179 · atnaujinta 2026-12-17 09:37</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2510,7 +2507,7 @@
       if (!it.box) lineQ.push(it);
       el.classList.remove("hov");
       if (it.box) { el.classList.add("bare"); if (!el._live) el.classList.add("dead"); }      // rėmelis netenka fono ir kraštų; jo turinys, jei dar liko, lieka
-      else { el.style.visibility = "hidden"; if (it.word && !loading) el.classList.add("out"); }
+      else el.style.visibility = "hidden";
       eachBox(el, function (box) { if (--box._live <= 0 && (!box._item || box._item.hp <= 0)) box.classList.add("dead"); });      // rėmelis su gyvybėmis pats savaime nedingsta
       return;
     }
@@ -2524,7 +2521,7 @@
       it.nodes = it.chars.map(function (c) { var x = document.createElement("i"); x.textContent = c; el.appendChild(x); return x; });
       it.shown = 0;
     }
-    for (var h = it.shown; h < cnt; h++) it.nodes[it.order[h]].className = loading ? "x" : "x f";
+    for (var h = it.shown; h < cnt; h++) it.nodes[it.order[h]].className = "x";
     it.shown = cnt;
     el.classList.add("dmg"); el.style.setProperty("--hp", (share * 100).toFixed(1) + "%");
   }
@@ -4863,7 +4860,6 @@
     showBoost(); showBar(); render();
   }
   setInterval(step, 100);
-  root.addEventListener("animationend", function (ev) { ev.target.classList.remove("f", "out"); });          // išblukus žymė nuimama, kad parodžius iš naujo neblykstelėtų
   /* neaktyviame (sumažintame ar uždengtame) lange naršyklė puslapio laikmačius retina iki karto per sekundę ar net per minutę,
      o atskiros gijos (Worker) laikmačio – ne, todėl tada ritmą duoda ji */
   try {
