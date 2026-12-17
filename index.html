@@ -412,7 +412,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v174 · atnaujinta 2026-12-17 07:33</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v175 · atnaujinta 2026-12-17 07:47</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3986,7 +3986,7 @@
     var vals = [1, 5, 10, 20, 50, 100].filter(function (v) { return v <= STARTED_MAX && (!(avail > 0) || v < avail); }).map(String);
     vals.push("max");
     vals.forEach(function (v) { var o = document.createElement("option"); o.value = v; o.textContent = v === "max" ? "MAX" : v; sel.appendChild(o); });
-    sel.value = String(cur || 1); if (sel.value !== String(cur || 1)) sel.value = vals[0];
+    sel.value = String(cur || "max"); if (sel.value !== String(cur || "max")) sel.value = "max";          // pagal nutylėjimą – MAX
   }
   function setPlus(code, mark, note) {
     addMark[code] = mark; addNote[code] = note;
@@ -4078,7 +4078,7 @@
   /* „+“ prie svetainės: n atsitiktinių jos straipsnių; n – iš skaičiaus laukelio, daugiausia STARTED_MAX (tiek telpa į sąrašą) */
   function addStarted(l) {
     if (addBusy[l]) return;
-    if (addCount[l] === "max") {          // MAX: pirma išsiaiškinama, kiek galima pridėti (neviršijant ribos), tada pridedama
+    if ((addCount[l] || "max") === "max") {          // MAX: pirma išsiaiškinama, kiek galima pridėti (neviršijant ribos), tada pridedama
       addBusy[l] = true; setPlus(l, "…", "Skaičiuojama, kiek galima pridėti…");
       return maxFor(l).then(function (k) {
         addBusy[l] = false;
@@ -4098,7 +4098,7 @@
     }, function () { return room; });
   }
   function runAdd(l, n) {
-    var box = document.querySelector('#langList .lrow[data-code="' + l + '"] .lcount'); if (box && addCount[l] !== "max") { addCount[l] = n; box.value = n; }
+    var box = document.querySelector('#langList .lrow[data-code="' + l + '"] .lcount'); if (box && (addCount[l] || "max") !== "max") { addCount[l] = n; box.value = n; }
     addBusy[l] = true; setPlus(l, "…", n > 1 ? "Pridedama: 0 / " + n : "");
     function finish(mark, note, ms) { addBusy[l] = false; save(); setPlus(l, mark, note); setTimeout(function () { if (addMark[l] === mark) setPlus(l, "", ""); }, ms); }
     addArticles(l, n, function (k) { if (n > 1) setPlus(l, "…", "Pridedama: " + k + " / " + n); }).then(function (names) {
@@ -4118,7 +4118,7 @@
   function addStartedRandom(scope) {
     var key = "rand:" + scope;
     if (addBusy[key]) return;
-    var n = addCount[key] === "max" ? STARTED_MAX : Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[key]) || 1)); if (addCount[key] !== "max") addCount[key] = n;
+    var n = (addCount[key] || "max") === "max" ? STARTED_MAX : Math.max(1, Math.min(STARTED_MAX, Math.floor(+addCount[key]) || 1)); addCount[key] = (addCount[key] || "max") === "max" ? "max" : n;
     [].forEach.call(document.querySelectorAll('.rplus[data-scope="' + scope + '"] .lcount, .hadd[data-scope="' + scope + '"] .lcount'), function (b) { b.value = addCount[key]; });
     addBusy[key] = true; setRandPlus(scope, "…", "Pridedama: 0 / " + n);
     var level = shownLevel(scope), added = 0, fails = 0, lastErr = "";
