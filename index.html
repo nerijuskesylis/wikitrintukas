@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v181 · atnaujinta 2026-12-17 12:27</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v182 · atnaujinta 2026-12-17 12:40</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2783,7 +2783,7 @@
 
   /* sunaikintas straipsnis atrodo taip, lyg jo niekada nebūtų buvę */
   function showMissing(title) {
-    snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
+    autoOff(); snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = norm(title);
     body.innerHTML = '<div class="msg">Čia nėra straipsnio tokiu pavadinimu.<br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
     $("retry").onclick = randomArticle;
@@ -3406,6 +3406,7 @@
         var sp = started(), after = S.autoNext === true ? startedAfter(S.lang, norm(title)) : null;
         if (sp[norm(title)]) { delete sp[norm(title)]; save(); }          // pradėto straipsnio nebėra svetainėje: išmetamas iš sąrašo, kad nekliudytų
         if (S.autoNext === true) { setTimeout(function () { autoOpen(after); }, 0); return; }          // Auto: iškart kitas pradėtas
+        autoOff();
         body.innerHTML = '<div class="msg">Tokio straipsnio nėra.<br><small></small><br><br><button class="primary" id="retry">Atsitiktinis straipsnis</button></div>';
         body.querySelector("small").textContent = e.message; $("retry").onclick = randomArticle;
       } else failed(function () { load(title, random); }, e.quota);
@@ -3457,6 +3458,7 @@
     siteRandom();
   }
   function showNoRandom() {
+    autoOff();
     save(); current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "";
     body.innerHTML = '<div class="msg">Tokio sunkumo užduočių čia nėra. Pasirink kitą sunkumą ar šaltinį viršuje.</div>';
@@ -3524,14 +3526,21 @@
     if (more[0].lang !== S.lang) switchLang(more[0].lang);
     load(more[0].p.t);
   }
+  /* kai niekas netrinama (nepradėta užduotis, nėra straipsnio), abu „Auto“ atsižymi */
+  function autoOff() {
+    if (S.autoNext !== true && S.autoRand !== true) return;
+    S.autoNext = S.autoRand = false; save();
+    $("autoRand").checked = false; $("autoNext").classList.remove("on"); $("autoNext").setAttribute("aria-pressed", "false");
+  }
   function showNoStarted() {
-    S.autoNext = false; save(); $("autoNext").classList.remove("on"); $("autoNext").setAttribute("aria-pressed", "false");          // pradėti straipsniai baigėsi: Auto išsijungia pats
+    autoOff();          // pradėti straipsniai baigėsi: Auto išsijungia pats
     snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "";
     body.innerHTML = '<div class="msg"><b>Pradėtų straipsnių nebėra.</b><br>Automatinis režimas išjungtas. Pridėk straipsnių į pradėtus (ar pasirink straipsnį) ir vėl įjunk „⏭ Auto“ sąraše „Pradėti straipsniai“.</div>';
     window.scrollTo(0, 0); render();
   }
   function showAllGone() {
+    autoOff();
     var gl = S.lang, ge = S.exact && S.exact[gl], go = (S.counts && S.counts[gl]) || FANDOM_N[gl] || EXT_N[gl];          // nebeliko nė vieno: suskaičiuotas skaičius sutapatinamas su sunaikintų (kitaip rodytų, kad dar „liko“)
     if (ge && cnt(gl) <= SMALL && cnt(gl) > played(gl)) { S.exact[gl] = { n: played(gl), art: go || ge.art, ts: Date.now() }; langSig = ""; }
     snapshot(); current = null; items = []; left = full = 0; hover = null; showBar();
@@ -4185,6 +4194,7 @@
   }
   /* pasirinkus kalbą iš sąrašo straipsnis neatidaromas: rodomas pasiūlymas pradėti */
   function showPick(head, text) {
+    autoOff();
     current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "";
     body.innerHTML = '<div class="msg"><b></b><br><span></span> Užduotis nepradėta.<div class="endbtns"><button type="button" class="primary"></button></div></div>';
@@ -5041,7 +5051,7 @@
     var last = (S.last || {})[S.lang];
     var ended = (S.ended || {})[S.lang] || (last && isGone(last) ? { t: last } : null);
     if (ended && !want && S.autoRand === true) randomArticle();          // auto trynimas: vietoj sunaikinimo lango iškart kitas
-    else if (ended && (!want || norm(want) === norm(ended.t))) { current = { title: ended.t, done: true }; showEnded(ended); render(); }
+    else if (ended && (!want || norm(want) === norm(ended.t))) { autoOff(); current = { title: ended.t, done: true }; showEnded(ended); render(); }
     else if (want) load(want); else if (last && !isGone(last)) load(last); else randomArticle();
   }
   if (!S.rand) (S.projLast || (S.projLast = {}))[projOf(S.lang)] = S.lang;
