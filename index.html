@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v182 · atnaujinta 2026-12-17 12:40</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v183 · atnaujinta 2026-12-21 10:20</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3358,6 +3358,35 @@
     return api({ action: "opensearch", search: q, limit: n, namespace: 0 }).then(function (j) { return (j[1] || []).map(function (t) { return { id: t, name: t }; }); });
   }
 
+  /* Auto: kito straipsnio tekstas (ir paveikslėliai) parsiunčiamas fone, kol trinamas dabartinis; atidarant imamas iš čia */
+  var pre = {};
+  function preKey(lang, title) { return lang + "\u0001" + title; }
+  function takePre(lang, title) {
+    var k = preKey(lang, title), e = pre[k]; delete pre[k];
+    return e && Date.now() - e.ts < 600000 ? e.p : null;
+  }
+  function prefetch(lang, title) {
+    var k = preKey(lang, title);
+    if (!title || pre[k] || isGone(title)) return;
+    Object.keys(pre).forEach(function (x) { if (Date.now() - pre[x].ts > 600000) delete pre[x]; });
+    var p;
+    try { p = fetchPage(lang, title); } catch (e) { return; }
+    pre[k] = { p: p, ts: Date.now() };
+    p.then(function (page) {          // paveikslėliai įkeliami į naršyklės talpyklą, kad atidarant straipsnį jų nereikėtų laukti
+      var m, n = 0, re = /<img\b[^>]*?\s(?:data-)?src=["']([^"']+)["']/gi;
+      while ((m = re.exec(page.html || "")) && n++ < 24) { var im = new Image(); im.src = m[1]; }
+    }).catch(function () { if (pre[k] && pre[k].p === p) delete pre[k]; });
+  }
+  function prefetchNext(t) {
+    if (S.autoNext === true) {
+      var a = startedAfter(S.lang, norm(t));
+      if (a && a.p && a.p.t && !(a.lang === S.lang && norm(a.p.t, a.lang) === norm(t, S.lang))) prefetch(a.lang, a.p.t);
+    } else if (S.autoRand === true && !randomOn()) {
+      queue = queue.filter(function (x) { return !isGone(x); });
+      if (queue.length) prefetch(S.lang, queue[0]);
+    }
+  }
+
   function load(title, random, y) {
     if (loading) return;
     if (isGone(title)) { clearTimeout(retryTimer); if (random) siteRandom(); else showMissing(title); return; }
@@ -3365,7 +3394,7 @@
     resetPage(); $("title").textContent = "…";
     body.innerHTML = "";
     var my = ++seq, lp = tracking = loadStart(title), asked;
-    try { asked = fetchPage(S.lang, title); } finally { tracking = null; }
+    try { asked = takePre(S.lang, title) || fetchPage(S.lang, title); } finally { tracking = null; }
     asked.then(function (page) {
       lp.full = true; loadGot(lp);
       if (my !== seq) return;                       // tuo tarpu pakeista kalba: senas atsakymas nebereikalingas
@@ -3393,6 +3422,7 @@
           if (resetWant && resetWant === norm(t)) { resetWant = null; loading = false; undoProgress(); return; }
           window.scrollTo(0, y || 0);
           loading = false; drawLoad(); save(); render();
+          prefetchNext(t);          // Auto: kitas straipsnis iškart pradedamas siųstis fone
           bonusAt = bonusSnap();          // nuo čia skaičiuojama, kurie bonusai pakils trinant šį straipsnį
         });
       });
@@ -4970,6 +5000,7 @@
     if (S.autoRand && !loading && (!current || current.done)) { openDrawer(false); randomArticle(); }
   };
   $("autoNext").onclick = function () { S.autoNext = S.autoNext !== true; if (S.autoNext) { S.autoRand = false; $("autoRand").checked = false; } this.classList.toggle("on", S.autoNext); this.setAttribute("aria-pressed", S.autoNext ? "true" : "false"); save();
+    if (S.autoNext && current && !current.done && !loading) prefetchNext(current.title);
     if (S.autoNext && !loading && (!current || current.done)) { openDrawer(false); autoOpen(); }          // trinamas straipsnis nevyksta: iškart pradedamas kitas pradėtas
   };
   $("boostTop").onchange = function () { setBoostOn(this.checked); };
