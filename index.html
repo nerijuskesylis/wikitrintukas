@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v189 · atnaujinta 2026-12-22 13:11</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v190 · atnaujinta 2026-12-22 13:13</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3640,11 +3640,11 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
       return getJson(iaUrl(1 + Math.floor(Math.random() * iaPages))).then(iaIds).then(function (ids) {
         return ids.length ? ids : getJson(iaUrl(1)).then(iaIds);
       }).then(function (ids) { return shuffle(ids).slice(0, 20); });
-    }    if (p === "github") {          // GitHub: atsitiktinis 3 parų laikotarpis nuo 2012 m.; projektai su >100 žvaigždučių, pagal žvaigždutes
-      var ghL = GH_LANGS[codeOf(key)], ghDays = ghL ? Math.max(3, Math.min(365, Math.ceil(60 * 5100 / ghL[2]))) : 3;          // laiko lango ilgis, kad kalboje būtų ~60 projektų
+    }    if (p === "github") {          // GitHub: atsitiktinis 3 parų laikotarpis nuo 2012 m.; visi projektai (be žvaigždučių ribos), atsitiktinė paros ir puslapio dalis
+      var ghL = GH_LANGS[codeOf(key)], ghDays = 1;          // laiko lango ilgis, kad kalboje būtų ~60 projektų
       var ghTry = function (n) {
-        var from = Date.UTC(2012, 0, 1), to = Date.now() - 14 * 86400000, d = new Date(from + Math.random() * (to - from)), a = d.toISOString().slice(0, 10), b = new Date(d.getTime() + ghDays * 86400000).toISOString().slice(0, 10);
-        return ghrJson("https://api.github.com/search/repositories?sort=stars&per_page=100&page=" + (n > 1 ? 1 : 1 + Math.floor(Math.random() * 2)) + "&q=" + encodeURIComponent("stars:>100 created:" + a + ".." + b + (ghL ? " language:\"" + ghL[1] + "\"" : ""))).then(function (j) {
+        var from = Date.UTC(2012, 0, 1), to = Date.now() - 14 * 86400000, d = new Date(from + Math.random() * (to - from)), a = d.toISOString().slice(0, 10), b = a;
+        return ghrJson("https://api.github.com/search/repositories?sort=updated&per_page=100&page=" + (n > 1 ? 1 : 1 + Math.floor(Math.random() * 10)) + "&q=" + encodeURIComponent("created:" + a + ".." + b + (ghL ? " language:\"" + ghL[1] + "\"" : ""))).then(function (j) {
           var ids = (j.items || []).map(function (x) { return x.full_name; });
           if (!ids.length && n < 4) return ghTry(n + 1);
           return shuffle(ids).slice(0, 20);
