@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v184 · atnaujinta 2026-12-21 10:55</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v185 · atnaujinta 2026-12-22 12:48</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -477,6 +477,11 @@
         <legend>Pradėti straipsniai</legend>
         <label><input type="checkbox" id="startedBars"> 🟩 Žalia juosta pagal ištrintą %</label>
         <div class="sub">Kiekvieno pradėto straipsnio langelis iš kairės nuspalvinamas žaliai tiek, kiek straipsnio jau ištrinta. Telefone taip pat žaliuoja viršutinė juosta su dabar trinamo straipsnio pavadinimu.</div>
+      </fieldset>
+      <fieldset id="enarySet" hidden>
+        <legend>Žaidimo greitis</legend>
+        <label>⏩ Bendras greitis: <select id="enaryMult"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select></label>
+        <div class="sub">Trintukai trina pasirinktą kartų greičiau visą laiką; sukauptas laikas neeikvojamas. Šis nustatymas matomas tik šiame įrenginyje.</div>
       </fieldset>
       <fieldset id="boostSet">
         <legend>Greičio ×2 laikas</legend>
@@ -5104,6 +5109,11 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
      Laikyti nuspaudus nebereikia; laikymas (holding) naudojamas tik tam, kad ilgas paspaudimas telefone neatvertų meniu.
      Telefone pradėjus slinkti puslapį naršyklė laikymą nutraukia (pointercancel). Nuorodos straipsnyje neatsidaro. */
   var holding = false;
+  /* slaptas bendras greitis: atrakinamas atidarius nuorodą su #enary (arba /enary/), įsimenamas tik šiame įrenginyje (atskiras raktas, ne žaidimo išsaugojime) */
+  var EN_KEY = "wikitrintukas_enary";
+  try { if (/^#enary$/i.test(location.hash)) { localStorage.setItem(EN_KEY, localStorage.getItem(EN_KEY) || "1"); history.replaceState(null, "", location.pathname + location.search); } } catch (e) {}
+  function enaryOpen() { try { return localStorage.getItem(EN_KEY) !== null; } catch (e) { return false; } }
+  function enaryMult() { try { var m = +localStorage.getItem(EN_KEY); return m === 2 || m === 5 || m === 10 ? m : 1; } catch (e) { return 1; } }
   function boostOn() { return S.boostOn === true; }          // varnelė; pagal nutylėjimą išjungta, kad sukauptas laikas neišeikvotų savaime
   function boostMult() { var m = Math.round(+S.boostMult); return m >= 1 && m <= 10 ? m : 2; }          // pasirinktas greitis ×1–×10 (pagal nutylėjimą ×2); ×1 – be pagreitinimo
   var HOLD_MULT = 2;          // laikant paspaudus (nemokamai) trinama ×2 greičiau
@@ -5199,7 +5209,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
         var rate = part / 2, a = Math.min(dt, S.boost / rate);          // kiek tikro laiko pakanka sukaupto laiko
         if (a > 0) { var used = Math.min(S.boost, a * rate); S.boost -= used; if (S.q) S.q.bu += used; extra += (hold ? part : m - 1) * a; ratio = dt > 0 ? a / dt : 1; }
       }
-      acc += perSec() * (dt + extra);
+      acc += perSec() * (dt * enaryMult() + extra);
       boostRatio = ratio;
       try { acc = eraseNext(acc).rest; } finally { boostRatio = 0; }
     } else acc = 0;
@@ -5315,6 +5325,8 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   function setBoostOn(on) { S.boostOn = on; $("boostOn").checked = $("boostTop").checked = on; save(); showBoost(); render(); }
   $("boostOn").checked = $("boostTop").checked = boostOn();
   $("boostOn").onchange = function () { setBoostOn(this.checked); };
+  if (enaryOpen()) { $("enarySet").hidden = false; $("enaryMult").value = String(enaryMult()); }
+  $("enaryMult").onchange = function () { try { localStorage.setItem(EN_KEY, this.value); } catch (e) {} };
   $("boostMult").value = boostMult();
   $("boostMult").onchange = function () { S.boostMult = +this.value; save(); showBoost(); render(); };
   $("holdBoost").checked = S.holdBoost === true;
