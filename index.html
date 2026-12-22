@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v188 · atnaujinta 2026-12-22 13:07</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v189 · atnaujinta 2026-12-22 13:11</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -2054,7 +2054,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
       var lc = cat, tot = 0, lr;
       if (!lc) { DB_CATS.lemmy.forEach(function (x) { tot += x[2]; }); lr = Math.random() * tot; DB_CATS.lemmy.some(function (x) { lr -= x[2]; if (lr < 0) { lc = x; return true; } }); }
       var lurl = function (pg) { return "https://lemmy.world/api/v3/post/list?community_name=" + encodeURIComponent(lc[0]) + "&sort=TopAll&limit=50&type_=All&page=" + pg; };
-      var lids = function (j) { return shuffle(((j && j.posts) || []).filter(function (x) { return x.counts.comments >= 3 && !x.post.removed && !x.post.deleted && !x.post.nsfw; }).map(function (x) { return String(x.post.id); })).slice(0, 20); };
+      var lids = function (j) { return shuffle(((j && j.posts) || []).filter(function (x) { return !x.post.removed && !x.post.deleted && !x.post.nsfw; }).map(function (x) { return String(x.post.id); })).slice(0, 20); };
       return getJson(lurl(1 + dbInt(Math.max(1, Math.min(20, Math.ceil(lc[2] / 50)))))).then(function (j) { var r = lids(j); return r.length ? r : getJson(lurl(1)).then(lids); });
     }
     if (p === "openalex") {
@@ -4176,7 +4176,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     arxiv: "arXiv – mokslo straipsniai (fizika, matematika, informatika…), skaitomi HTML versija iš arxiv.org/html. Straipsnių su HTML versija yra tik nuo 2023 m. gruodžio, todėl atsitiktinė užduotis kartais praleidžia neturinčius. Pasirink mėnesį (pagal straipsnio numerį, pvz. 2503 – 2025 m. kovas) arba „Visi mėnesiai“. Straipsnių skaičius apytikslis: tikslaus sąrašo arXiv neduoda, o dalis numerių HTML versijos neturi.",
     devto: "DEV (dev.to) – programuotojų bendruomenės straipsniai, dauguma angliškai. Galima rinktis temą (žymą) arba „Visos temos“. Temoje imami jos sąrašo straipsniai (naujesni ir populiaresni, ne visas archyvas). Temos skaičius suskaičiuojamas ją atvėrus, bet DEV leidžia matyti tik pirmus 30 000, todėl didesnės temos rodomos kaip 30 000. „Visų temų“ skaičius apytikslis.",
     wikidata: "Wikidata – bendra žinių bazė: kiekvienas įrašas (žmogus, miestas, filmas, rūšis…) yra savybių ir reikšmių lentelė, be to – identifikatoriai kitose duomenų bazėse ir nuorodos į Vikipedijas. Vietoje kalbos – įrašo tipas (žmonės, filmai, upės, kalnai…) arba „Visi įrašai“ (be mokslinių straipsnių įrašų). Pavadinimai lietuviškai, o jei jų nėra – angliškai. Paieška labai apkrauta, todėl kartais atsitiktiniai įrašai imami be tipo.",
-    lemmy: "Lemmy (lemmy.world) – Reddit tipo bendruomenių diskusijos: įrašas ir visi komentarai su atsakymais. Vietoje kalbos – bendruomenė (technologijos, naujienos, mokslas, žaidimai…). Imami populiariausi įrašai (bent 3 komentarai). Tekstai angliški.",
+    lemmy: "Lemmy (lemmy.world) – Reddit tipo bendruomenių diskusijos: įrašas ir visi komentarai su atsakymais. Vietoje kalbos – bendruomenė (technologijos, naujienos, mokslas, žaidimai…). Imami populiariausi įrašai (be komentarų skaičiaus ribos). Tekstai angliški.",
     openlibrary: "Open Library (Internet Archive) – knygų katalogas: aprašas, autoriai su biografijomis, temos ir leidimų lentelė. Vietoje kalbos – tema (fantastika, istorija, poezija…) arba lietuvių kalba. Dalis knygų aprašo neturi, tokios straipsnis trumpas. Skaičiai – knygų (darbų) su ta tema, apytiksliai.",
     openalex: "OpenAlex – moksliniai darbai su santrauka (ne vien atviros prieigos): autoriai, temos, raktažodžiai, citavimų skaičius. Vietoje kalbos – mokslo sritis. Tekstas dažniausiai angliškas. OpenAlex be rakto leidžia ribotą užklausų kiekį per parą visam tinklui, todėl intensyviai pridedant straipsnius užklausos gali baigtis (tada bandyk vėliau).",
     worldbank: "World Bank (Pasaulio bankas) – rodikliai (gyventojai, BVP, mirtingumas, emisijos ir 29 000 kitų): kiekvienas rodiklis yra aprašas ir lentelė su naujausiomis visų šalių ir regionų reikšmėmis. Vietoje kalbos – tema. Dalis rodiklių (ypač „Visi rodikliai“) senų ar be duomenų – tokie praleidžiami. Paieškos nėra: įrašyk rodiklio kodą (pvz. SP.POP.TOTL).",
