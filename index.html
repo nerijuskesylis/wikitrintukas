@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v190 · atnaujinta 2026-12-22 13:13</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v191 · atnaujinta 2026-12-22 13:17</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -506,7 +506,8 @@
         <h5>GitHub README žetonas (neprivaloma)</h5>
         <div class="sub" id="ghReadStatus"></div>
         <input type="password" id="ghReadToken" placeholder="github_pat_… (tik vieši duomenys, skaitymas)" autocomplete="off" spellcheck="false" aria-label="GitHub README žetonas">
-        <div class="sub">Su žetonu GitHub leidžia ~5 000 užklausų per valandą vietoj ~60. Saugomas tik šioje naršyklėje ir siunčiamas tik į api.github.com.</div>
+        <div class="sub">Su žetonu GitHub leidžia ~5 000 užklausų per valandą vietoj ~60. Saugomas šioje naršyklėje ir siunčiamas tik į api.github.com. Pasirinkus sinchronizavimą, į progresą įrašoma tik užšifruota (AES) žetono kopija, kurią kitame įrenginyje atrakini slaptafraze.</div>
+        <div id="ghReadBtns" class="btns"></div>
       </div>
       <div id="ghBox">
         <h5>Sinchronizavimas per GitHub</h5>
@@ -5459,7 +5460,33 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   buildShop(); render(); loadCount(); fetchLangs(); fetchCounts(); startFile(); ghCheck();
   (function () {          // README žetonas: saugomas tik naršyklėje
     var box = $("ghReadToken"), st = $("ghReadStatus");
-    function show() { st.textContent = ghReadToken() ? "Žetonas įvestas (rodomas tik taškais)." : "Žetonas neįvestas: ~60 README per valandą."; box.value = ghReadToken() ? "••••••••" : ""; }
+    var bt = $("ghReadBtns"), enc = new TextEncoder(), b64 = function (u) { var s = ""; new Uint8Array(u).forEach(function (x) { s += String.fromCharCode(x); }); return btoa(s); }, unb64 = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
+    function aesKey(pass, salt) { return crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]).then(function (k) { return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 200000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); }); }
+    function syncOn() {
+      var pass = prompt("Sugalvok slaptafrazę žetonui užšifruoti (jos reikės kitame įrenginyje; jos neįmanoma atkurti):"); if (!pass) return;
+      if (prompt("Pakartok slaptafrazę:") !== pass) return alert("Slaptafrazės nesutampa.");
+      var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      aesKey(pass, salt).then(function (k) { return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k, enc.encode(ghReadToken())); }).then(function (c) {
+        S.ghrEnc = { s: b64(salt), i: b64(iv), c: b64(c) }; save(); show(); if (gh) ghSave();
+      }).catch(function (e) { alert("Nepavyko užšifruoti: " + e.message); });
+    }
+    function syncUnlock() {
+      var pass = prompt("Slaptafrazė žetonui atrakinti:"); if (!pass) return;
+      var e = S.ghrEnc;
+      aesKey(pass, unb64(e.s)).then(function (k) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(e.i) }, k, unb64(e.c)); }).then(function (p) {
+        try { localStorage.setItem(GHR_KEY, new TextDecoder().decode(p)); } catch (x) {} show();
+      }).catch(function () { alert("Neteisinga slaptafrazė."); });
+    }
+    function syncOff() { delete S.ghrEnc; save(); show(); if (gh) ghSave(); }
+    function show() {
+      st.textContent = ghReadToken() ? "Žetonas įvestas (rodomas tik taškais)." + (S.ghrEnc ? " Užšifruota kopija sinchronizuojama." : "") : S.ghrEnc ? "Šiame įrenginyje žetono nėra, bet sinchronizuota užšifruota kopija – atrakink slaptafraze." : "Žetonas neįvestas: ~60 README per valandą.";
+      box.value = ghReadToken() ? "••••••••" : "";
+      bt.textContent = "";
+      var add = function (label, fn) { var b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = fn; bt.appendChild(b); };
+      if (ghReadToken()) add(S.ghrEnc ? "🔐 Atnaujinti šifruotą kopiją" : "🔐 Sinchronizuoti žetoną (šifruotai)", syncOn);
+      else if (S.ghrEnc) add("🔓 Atrakinti sinchronizuotą žetoną", syncUnlock);
+      if (S.ghrEnc) add("Nebesinchronizuoti", syncOff);
+    }
     box.onfocus = function () { if (box.value === "••••••••") box.value = ""; };
     box.onchange = box.onblur = function () {
       var v = box.value.trim(); if (v === "••••••••") return show();
