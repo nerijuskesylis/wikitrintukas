@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v187 · atnaujinta 2026-12-22 13:01</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v188 · atnaujinta 2026-12-22 13:07</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -481,7 +481,7 @@
       <fieldset id="enarySet" hidden>
         <legend>Žaidimo greitis</legend>
         <label>⏩ Bendras greitis: <select id="enaryMult"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select></label>
-        <div class="sub">Trintukai trina pasirinktą kartų greičiau visą laiką; sukauptas laikas neeikvojamas. Šis nustatymas matomas tik šiame įrenginyje.</div>
+        <div class="sub">Trintukai trina pasirinktą kartų greičiau visą laiką; sukauptas laikas neeikvojamas. Šis nustatymas sinchronizuojamas su GitHub kartu su progresu.</div>
       </fieldset>
       <fieldset id="boostSet">
         <legend>Greičio ×2 laikas</legend>
@@ -5154,9 +5154,13 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   var holding = false;
   /* slaptas bendras greitis: atrakinamas atidarius nuorodą su #enary (arba /enary/), įsimenamas tik šiame įrenginyje (atskiras raktas, ne žaidimo išsaugojime) */
   var EN_KEY = "wikitrintukas_enary";
-  try { if (/^#enary$/i.test(location.hash)) { localStorage.setItem(EN_KEY, localStorage.getItem(EN_KEY) || "1"); history.replaceState(null, "", location.pathname + location.search); } } catch (e) {}
-  function enaryOpen() { try { return localStorage.getItem(EN_KEY) !== null; } catch (e) { return false; } }
-  function enaryMult() { try { var m = +localStorage.getItem(EN_KEY); return m === 2 || m === 5 || m === 10 ? m : 1; } catch (e) { return 1; } }
+  try {          // senas atskiras raktas (kol greitis nebuvo sinchronizuojamas) perkeliamas į progresą
+    if (S.enary == null && localStorage.getItem(EN_KEY) !== null) S.enary = +localStorage.getItem(EN_KEY) || 1;
+    if (/^#enary$/i.test(location.hash)) { if (S.enary == null) S.enary = 1; history.replaceState(null, "", location.pathname + location.search); }
+  } catch (e) {}
+  if (S.enary != null) save();          // S.enary laikomas progrese, todėl sinchronizuojasi per GitHub kartu su juo
+  function enaryOpen() { return S.enary != null; }
+  function enaryMult() { var m = +S.enary; return m === 2 || m === 5 || m === 10 ? m : 1; }
   function boostOn() { return S.boostOn === true; }          // varnelė; pagal nutylėjimą išjungta, kad sukauptas laikas neišeikvotų savaime
   function boostMult() { var m = Math.round(+S.boostMult); return m >= 1 && m <= 10 ? m : 2; }          // pasirinktas greitis ×1–×10 (pagal nutylėjimą ×2); ×1 – be pagreitinimo
   var HOLD_MULT = 2;          // laikant paspaudus (nemokamai) trinama ×2 greičiau
@@ -5369,7 +5373,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   $("boostOn").checked = $("boostTop").checked = boostOn();
   $("boostOn").onchange = function () { setBoostOn(this.checked); };
   if (enaryOpen()) { $("enarySet").hidden = false; $("enaryMult").value = String(enaryMult()); }
-  $("enaryMult").onchange = function () { try { localStorage.setItem(EN_KEY, this.value); } catch (e) {} };
+  $("enaryMult").onchange = function () { S.enary = +this.value; save(); };
   $("boostMult").value = boostMult();
   $("boostMult").onchange = function () { S.boostMult = +this.value; save(); showBoost(); render(); };
   $("holdBoost").checked = S.holdBoost === true;
