@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v193 · atnaujinta 2026-12-23 06:45</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v194 · atnaujinta 2026-12-23 07:07</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -3036,7 +3036,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   function finished() {
     if (!current || current.done) return;
     current.done = true; left = 0;
-    var after = S.autoNext === true ? startedAfter(S.lang, norm(current.title)) : null;          // Auto: kitas straipsnis sąraše po šio (skaičiuojama prieš ištrinant)
+    var after = startedAfter(S.lang, norm(current.title));          // kitas straipsnis sąraše po šio (skaičiuojama prieš ištrinant): Auto jį atidaro, o sunaikinimo lange „Tęsti“ prasideda nuo jo
     S.destroyed++; if (S.q) S.q.nf++; markGone(current.title); delete started()[norm(current.title)];
     var r = reward(full), boost = S.autoNext === true || S.autoRand === true ? 0 : Math.max(0, full - (current.bst || 0)) / BOOST_PER;          // įjungus automatinį kitą straipsnį sekundžių negaunama;          // ×2 laikas – tik nuo paties straipsnio gyvybių, be premijos ir be tų, kurios pašalintos naudojant sukauptą laiką
     S.money += r.lang + r.total + r.count;
@@ -3045,7 +3045,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     var ups = bonusAt ? bonusUps(bonusAt) : []; bonusAt = bonusSnap();
     var auto = S.autoNext === true || S.autoRand === true;
     if (auto) { if (S.ended) delete S.ended[S.lang]; }          // automatinis režimas: sunaikinimo lango nėra
-    else (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r, boost: boost, ups: ups };       // kad langas liktų ir perkrovus puslapį
+    else (S.ended || (S.ended = {}))[S.lang] = { t: current.title, n: current.name, full: full, reward: r, boost: boost, ups: ups, nx: after && after.p && after.p.t ? { l: after.lang, t: norm(after.p.t, after.lang) } : null };       // kad langas liktų ir perkrovus puslapį
     var back = S.back && S.back.to === S.lang && S.back.tt === norm(current.title) ? S.back : null;
     S.back = null;
     save();
@@ -3129,6 +3129,11 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
       "Atsitiktinai parenkama nauja svetainė ir jos straipsnis, kaip paspaudus Random", function () { if (!loading) randomArticle(); });
     add("➡ Kitas straipsnis: " + siteName(S.lang), back || rnd ? "" : "primary", "Kitas atsitiktinis straipsnis iš tos pačios svetainės (" + siteTitle(S.lang) + ")", nextSame);
     var more = startedToContinue();
+    if (x.nx) {          // sąrašas pradedamas nuo straipsnio, einančio po ką tik sunaikinto (toliau – ratu), o ne nuo viršaus
+      var ord = more.slice().sort(function (a, b) { return b.p.ts - a.p.ts; }), ni = -1;
+      ord.forEach(function (m, i) { if (m.lang === x.nx.l && norm(m.p.t, m.lang) === x.nx.t) ni = i; });
+      if (ni > 0) more = ord.slice(ni).concat(ord.slice(0, ni));
+    }
     var open = function (m) { if (m.lang !== S.lang) switchLang(m.lang); viaStarted = true; load(m.p.t); };
     if (more.length) add("↻ Tęsti pradėtus straipsnius (" + more.length + ")", "", "Atidaro pradėtą straipsnį: " + (more[0].p.n || more[0].p.t) + " (" + siteTitle(more[0].lang) + ")", function () { open(more[0]); });
     if (more.length) {          // keli paskutiniai pradėti straipsniai – vienu paspaudimu
