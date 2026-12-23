@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v192 · atnaujinta 2026-12-22 13:29</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v193 · atnaujinta 2026-12-23 06:45</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -809,7 +809,7 @@
         if (current && !current.done && !(x.lang === S.lang && norm(current.title) === norm(x.p.t)))
           S.back = { l: S.lang, t: current.title, n: current.name, y: Math.round(window.scrollY), to: x.lang, tt: norm(x.p.t, x.lang) };
         if (x.lang !== S.lang) switchLang(x.lang);
-        load(x.p.t);
+        viaStarted = true; load(x.p.t);
       };
       $("started").appendChild(b);
     });
@@ -3129,7 +3129,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
       "Atsitiktinai parenkama nauja svetainė ir jos straipsnis, kaip paspaudus Random", function () { if (!loading) randomArticle(); });
     add("➡ Kitas straipsnis: " + siteName(S.lang), back || rnd ? "" : "primary", "Kitas atsitiktinis straipsnis iš tos pačios svetainės (" + siteTitle(S.lang) + ")", nextSame);
     var more = startedToContinue();
-    var open = function (m) { if (m.lang !== S.lang) switchLang(m.lang); load(m.p.t); };
+    var open = function (m) { if (m.lang !== S.lang) switchLang(m.lang); viaStarted = true; load(m.p.t); };
     if (more.length) add("↻ Tęsti pradėtus straipsnius (" + more.length + ")", "", "Atidaro pradėtą straipsnį: " + (more[0].p.n || more[0].p.t) + " (" + siteTitle(more[0].lang) + ")", function () { open(more[0]); });
     if (more.length) {          // keli paskutiniai pradėti straipsniai – vienu paspaudimu
       var wrap = document.createElement("div"), h = document.createElement("h6");
@@ -3744,18 +3744,32 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
       while ((m = re.exec(page.html || "")) && n++ < 24) { var im = new Image(); im.src = m[1]; }
     }).catch(function () { if (pre[k] && pre[k].p === p) delete pre[k]; });
   }
+  var origin = "", viaStarted = false, nextPlan = null, planning = false;
+  /* kitas straipsnis kraunamas iš anksto: Auto režimuose, taip pat kai dabartinis atidarytas iš „Pradėti straipsniai“ (kraunamas einantis po juo)
+     arba yra atsitiktinis (kraunamas kitas atsitiktinis – tą, kurį duos „Kita atsitiktinė užduotis“) */
   function prefetchNext(t) {
-    if (S.autoNext === true) {
+    if (S.autoNext === true || (S.autoRand !== true && origin === "started")) {
       var a = startedAfter(S.lang, norm(t));
       if (a && a.p && a.p.t && !(a.lang === S.lang && norm(a.p.t, a.lang) === norm(t, S.lang))) prefetch(a.lang, a.p.t);
-    } else if (S.autoRand === true && !randomOn()) {
-      queue = queue.filter(function (x) { return !isGone(x); });
-      if (queue.length) prefetch(S.lang, queue[0]);
+    } else if (S.autoRand === true || origin === "random") {
+      if (randomOn()) planRandom();
+      else { queue = queue.filter(function (x) { return !isGone(x); }); if (queue.length) prefetch(S.lang, queue[0]); }
     }
+  }
+  /* Random: iš anksto parenkama kita svetainė ir jos atsitiktiniai straipsniai; „Kita atsitiktinė užduotis“ naudoja šį planą */
+  function planRandom() {
+    if (planning || (nextPlan && Date.now() - nextPlan.ts < 600000)) return;
+    var pools = randomPools(); if (!pools.length) return;
+    var site = anyOf(anyOf(pools)); planning = true;
+    randomIds(site).then(function (ids) {
+      ids = ids.filter(function (x) { return !isGone(x); });
+      if (ids.length) { nextPlan = { site: site, ids: ids, ts: Date.now() }; prefetch(site, ids[0]); }
+    }).catch(function () {}).then(function () { planning = false; });
   }
 
   function load(title, random, y) {
     if (loading) return;
+    origin = random ? "random" : viaStarted ? "started" : ""; viaStarted = false;          // kaip atidaromas straipsnis: iš „Pradėti straipsniai“ ar atsitiktinis – nuo to priklauso, ką kraunti iš anksto
     if (isGone(title)) { clearTimeout(retryTimer); if (random) siteRandom(); else showMissing(title); return; }
     save(); clearTimeout(retryTimer); loading = true; current = null; items = []; left = full = 0; hover = null;      // pirma įsimenama, kiek ištrinta ankstesniame straipsnyje
     resetPage(); $("title").textContent = "…";
@@ -3839,16 +3853,22 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     return langList(proj).filter(function (l) { return !isFull(l[0]) && (level === "any" || levelOf(l)[2] === level); }).map(function (l) { return l[0]; });
   }
   function anyOf(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function randomPools() {
+    var scope = S.rand.proj === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return (p !== "steam" || steamReady()) && !(S.randOff || {})[p]; }) : [S.rand.proj];          // paliktos (nepažymėtos) temos Random iš visų praleidžiamos
+    return scope.map(function (p) { return randomSites(p, S.rand.level); }).filter(function (x) { return x.length; });
+  }
   function randomArticle() {
     if (loading) return;
     clearTimeout(retryTimer);
     snapshot();                                    // pradėto straipsnio progresas įsimenamas prieš keičiant svetainę
     if (!randomOn()) return siteRandom();
-    var scope = S.rand.proj === "all" ? PROJECTS.map(function (p) { return p.id; }).filter(function (p) { return (p !== "steam" || steamReady()) && !(S.randOff || {})[p]; }) : [S.rand.proj];          // paliktos (nepažymėtos) temos Random iš visų praleidžiamos
-    var pools = scope.map(function (p) { return randomSites(p, S.rand.level); }).filter(function (x) { return x.length; });
+    var pools = randomPools();
     if (!pools.length) return showNoRandom();
-    var site = anyOf(anyOf(pools));              // pirma atsitiktinis šaltinis (visi lygiaverčiai), tada jo svetainė
+    var plan = nextPlan; nextPlan = null;
+    var planned = plan && Date.now() - plan.ts < 600000 && pools.some(function (pl) { return pl.indexOf(plan.site) >= 0; });
+    var site = planned ? plan.site : anyOf(anyOf(pools));              // pirma atsitiktinis šaltinis (visi lygiaverčiai), tada jo svetainė
     if (site !== S.lang) switchLang(site, true); else { save(); queue = []; }
+    if (planned) queue = plan.ids.slice();          // iš anksto paruošti straipsniai (pirmas jau parsisiųstas)
     current = null; items = []; left = full = 0; hover = null; showBar();
     resetPage(); $("title").textContent = "…";
     body.innerHTML = '<div class="msg">Ieškoma atsitiktinės užduoties…</div>';
@@ -3921,7 +3941,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     if (after && S.prog[after.lang] && S.prog[after.lang][norm(after.p.t, after.lang)]) more = [after];          // tęsiama sąrašo eile          // ta pati tvarka kaip sąraše „Pradėti straipsniai“: iš viršaus į apačią (naujausi pirmi), nepaisant kalbos
     if (!more.length) return showNoStarted();
     if (more[0].lang !== S.lang) switchLang(more[0].lang);
-    load(more[0].p.t);
+    viaStarted = true; load(more[0].p.t);
   }
   /* kai niekas netrinama (nepradėta užduotis, nėra straipsnio), abu „Auto“ atsižymi */
   function autoOff() {
@@ -5384,6 +5404,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   $("autoRand").checked = S.autoRand === true;
   $("autoRand").onchange = function () { S.autoRand = this.checked; if (S.autoRand) { S.autoNext = false; $("autoNext").classList.remove("on"); $("autoNext").setAttribute("aria-pressed", "false"); } save();
     if (S.autoRand && !loading && (!current || current.done)) { openDrawer(false); randomArticle(); }
+    else if (S.autoRand && current && !current.done && !loading) prefetchNext(current.title);
   };
   $("autoNext").onclick = function () { S.autoNext = S.autoNext !== true; if (S.autoNext) { S.autoRand = false; $("autoRand").checked = false; } this.classList.toggle("on", S.autoNext); this.setAttribute("aria-pressed", S.autoNext ? "true" : "false"); save();
     if (S.autoNext && current && !current.done && !loading) prefetchNext(current.title);
