@@ -414,7 +414,7 @@
 <body>
 <header>
   <!-- KIEKVIENĄ KARTĄ KEIČIANT ŽAIDIMĄ: versiją padidinti vienetu ir įrašyti atnaujinimo laiką (Lietuvos, minučių tikslumu) -->
-  <div class="brand">Wiki trintukas<small id="ver">v194 · atnaujinta 2026-12-23 07:07</small></div>
+  <div class="brand">Wiki trintukas<small id="ver">v195 · atnaujinta 2026-12-23 09:33</small></div>
   <div id="now"><small><span id="nowDiff"></span><span id="nowLabel"></span><span id="nowHp"></span><span id="nowLeft"></span></small><b id="nowTitle">–</b></div>
   <div id="bank" title="Sukauptas greičio ×2 laikas. Uždėjus varnelę „Naudoti“ trintukai trina pasirinktą kartų greičiau (nustatymuose ×1–×10, pagal nutylėjimą ×2), kol jo yra. Už kiekvieną sunaikintą straipsnį +1 s už kiekvienus 100 000 jo gyvybių (be premijos).">
     <div class="bankTxt"><small id="bankLabel">⚡ Greičio ×2 laikas</small><b id="bankTime">0,0 s</b></div>
@@ -561,9 +561,85 @@
 <div id="boost" hidden>⚡ Greitis ×2</div>
 
 <script>
-(function () {
+/* ---------- sunaikintų straipsnių sąrašas: IndexedDB (kiekvienas straipsnis – 48 bitų santrauka, ~6 baitai), o ne localStorage ----------
+   Įrašai pridedami gabalais (po vieną įrašą kiekvienai kalbai per išsaugojimą), įkeliant sujungiami į Set; prireikus sutankinami.
+   Jei IndexedDB neveikia – atsarginė vieta localStorage. */
+var WTG = (function () {
+  var DB = "wikitrintukas_gone", ST = "chunks", LSK = "wikitrintukas_gone", db = null, mode = "idb";
+  function enc(iter, n) {
+    var buf = new Uint8Array(6 * n), o = 0, parts = [], i;
+    iter.forEach(function (h) {
+      var hi = Math.floor(h / 4294967296), lo = h - hi * 4294967296;
+      buf[o] = hi >>> 8; buf[o + 1] = hi & 255; buf[o + 2] = lo >>> 24; buf[o + 3] = (lo >>> 16) & 255; buf[o + 4] = (lo >>> 8) & 255; buf[o + 5] = lo & 255; o += 6;
+    });
+    for (i = 0; i < buf.length; i += 0x6000) parts.push(btoa(String.fromCharCode.apply(null, buf.subarray(i, i + 0x6000))));
+    return parts.join("");
+  }
+  function dec(s) {
+    var bin = atob(s), n = Math.floor(bin.length / 6), out = new Array(n), i, o, c = function (x) { return bin.charCodeAt(x); };
+    for (i = 0; i < n; i++) { o = i * 6; out[i] = ((c(o) << 8) | c(o + 1)) * 4294967296 + ((c(o + 2) << 24) >>> 0) + (c(o + 3) << 16) + (c(o + 4) << 8) + c(o + 5); }
+    return out;
+  }
+  function open() {
+    return new Promise(function (ok, fail) {
+      if (!window.indexedDB) { fail(new Error("IndexedDB nėra")); return; }
+      var done = false, t = setTimeout(function () { if (!done) { done = true; fail(new Error("IndexedDB neatsako")); } }, 5000);
+      var r;
+      try { r = indexedDB.open(DB, 1); } catch (e) { clearTimeout(t); done = true; fail(e); return; }
+      r.onupgradeneeded = function () { r.result.createObjectStore(ST, { autoIncrement: true }); };
+      r.onsuccess = function () { clearTimeout(t); if (done) { r.result.close(); return; } done = true; ok(r.result); };
+      r.onerror = function () { clearTimeout(t); if (!done) { done = true; fail(r.error); } };
+    });
+  }
+  function tx(kind, action) {
+    return new Promise(function (ok, fail) {
+      var t = db.transaction(ST, kind), res = action(t.objectStore(ST));
+      t.oncomplete = function () { ok(res && res.result); };
+      t.onerror = t.onabort = function () { fail(t.error || new Error("IndexedDB klaida")); };
+    });
+  }
+  function lsRead() {
+    var sets = {};
+    try { var o = JSON.parse(localStorage.getItem(LSK) || "{}"); Object.keys(o).forEach(function (l) { sets[l] = new Set(dec(o[l])); }); } catch (e) {}
+    return sets;
+  }
+  function lsWrite(sets) {
+    var o = {}; Object.keys(sets).forEach(function (l) { o[l] = enc(sets[l], sets[l].size); });
+    localStorage.setItem(LSK, JSON.stringify(o));
+  }
+  function replaceIdb(obj) {
+    return tx("readwrite", function (s) { s.clear(); Object.keys(obj).forEach(function (l) { if (obj[l].length || obj[l].size) s.add({ l: l, d: Float64Array.from(obj[l]) }); }); });
+  }
+  var API = {
+    mode: function () { return mode; },
+    enc: enc, dec: dec,
+    load: function () {
+      return open().then(function (d) {
+        db = d;
+        return tx("readonly", function (s) { return s.getAll(); }).then(function (recs) {
+          var sets = {};
+          recs.forEach(function (r) { var s = sets[r.l] || (sets[r.l] = new Set()), a = r.d, i; for (i = 0; i < a.length; i++) s.add(a[i]); });
+          if (recs.length > 40) return replaceIdb(sets).catch(function () {}).then(function () { return sets; });
+          return sets;
+        });
+      }).catch(function (e) { mode = "ls"; API.err = e && e.message; return lsRead(); });
+    },
+    write: function (pend, sets) {
+      if (mode === "ls") { try { lsWrite(sets); return Promise.resolve(); } catch (e) { return Promise.reject(e); } }
+      return tx("readwrite", function (s) { Object.keys(pend).forEach(function (l) { if (pend[l].length) s.add({ l: l, d: Float64Array.from(pend[l]) }); }); });
+    },
+    replaceAll: function (obj) {          // obj: kalba -> skaičių masyvas
+      if (mode === "ls") { var sets = {}; Object.keys(obj).forEach(function (l) { sets[l] = new Set(obj[l]); }); try { lsWrite(sets); return Promise.resolve(); } catch (e) { return Promise.reject(e); } }
+      return replaceIdb(obj);
+    }
+  };
+  return API;
+})();
+
+function wtMain(GL) {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
+  var G = GL || {};          // sunaikinti straipsniai: kalba -> Set (santraukos); tik dar nepataisyti Wiktionary raktai lieka S.gone (pavadinimais)
   var KEY = "wikitrintukas_v2";          // pakeitus numerį žaidimas pradedamas iš naujo (senas progresas lieka naršyklėje po senu raktu)
 
   /* ---------- parduotuvė ---------- */
@@ -575,13 +651,14 @@
   try { var saved = JSON.parse(localStorage.getItem(KEY)); if (saved) for (var k in saved) S[k] = saved[k]; } catch (e) {}
   var frozen = false;       // įkeliant progresą iš failo dabartinis nebeįrašomas, kad neužrašytų įkelto
   var memWarn = null;
-  function memNotice(failed, kb) {
+  function memNotice(failed, kb, custom) {
     if (!memWarn) {
       memWarn = document.createElement("div");
       memWarn.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#b71c1c;color:#fff;padding:10px 14px;border-radius:8px;font:14px sans-serif;box-shadow:0 2px 10px #0006;cursor:pointer";
       memWarn.onclick = function () { memWarn.style.display = "none"; };
       document.body.appendChild(memWarn);
     }
+    if (custom) { memWarn.textContent = custom + " (Bakstelėkite, kad paslėptumėte.)"; memWarn.style.display = "block"; return; }
     memWarn.textContent = (failed ? "⚠ Vietinė atmintis PILNA – progresas nebesisaugo! " : "⚠ Vietinė atmintis beveik pilna (" + kb + " KB iš ~5000 KB). ") + "Eksportuokite / sinchronizuokite su GitHub. (Bakstelėkite, kad paslėptumėte.)";
     memWarn.style.display = "block";
   }
@@ -817,6 +894,53 @@
   }
   /* sunaikinti straipsniai (atskirai kiekvienai kalbai): jie nebesikartoja ir atrodo ištrinti */
   if (!S.gone) S.gone = {};
+  /* 48 bitų pavadinimo santrauka (cyrb53 modulo 2^48): 1 mln. straipsnių – ~8 MB, klaidingo sutapimo tikimybė ~4·10⁻⁹ */
+  function hs(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57, i, ch;
+    for (i = 0; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)) % 281474976710656;
+  }
+  var pend = {}, flushT = 0, goneFail = 0, encCache = {};
+  function schedFlush() { if (!flushT) flushT = setTimeout(function () { flushT = 0; gFlush(); }, 3000); }
+  function gFlush() {
+    var p = pend; pend = {};
+    if (frozen || !Object.keys(p).length) return Promise.resolve(true);          // įkeliant progresą seni pakeitimai nebeįrašomi
+    return WTG.write(p, G).then(function () { goneFail = 0; return true; }, function (e) {
+      Object.keys(p).forEach(function (l) { pend[l] = p[l].concat(pend[l] || []); });
+      if (++goneFail >= 2) memNotice(true, 0, "⚠ Nepavyksta išsaugoti sunaikintų straipsnių sąrašo (" + (e && e.message) + "). Bandoma dar kartą. Eksportuokite progresą į failą ar GitHub.");
+      schedFlush(); return false;
+    });
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") gFlush(); });
+  window.addEventListener("pagehide", function () { gFlush(); });
+  function hasKey(l, k) { var o = S.gone[l]; if (o) return Object.prototype.hasOwnProperty.call(o, k); var s = G[l]; return !!s && s.has(hs(k)); }
+  function addKey(l, k) {
+    var o = S.gone[l]; if (o) { o[k] = 1; return; }
+    var s = G[l] || (G[l] = new Set()), h = hs(k);
+    if (!s.has(h)) { s.add(h); (pend[l] || (pend[l] = [])).push(h); schedFlush(); }
+  }
+  function gCount(l) { var o = S.gone[l]; return o ? Object.keys(o).length : G[l] ? G[l].size : 0; }
+  function gLangs() { var seen = {}; return Object.keys(S.gone).concat(Object.keys(G)).filter(function (l) { return seen[l] ? false : (seen[l] = true); }); }
+  /* seni sąrašai pavadinimais (iš localStorage) perkeliami į IndexedDB; iš progreso jie išmetami tik kai įrašyti. Nepataisyti Wiktionary raktai lieka, kol pataisomi (fixCase) */
+  function migrateLang(l) {
+    var o = S.gone[l]; if (!o || (caseSensitive(l) && !S.caseFixed[l])) return Promise.resolve();
+    var s = G[l] || (G[l] = new Set()), add = [];
+    Object.keys(o).forEach(function (k) { var h = hs(k); if (!s.has(h)) { s.add(h); add.push(h); } });
+    if (add.length) pend[l] = (pend[l] || []).concat(add);
+    return gFlush().then(function (ok) { if (ok && S.gone[l] === o) { delete S.gone[l]; save(); } });
+  }
+  /* progreso failui / GitHub: kalba -> base64 (kiekvienai santraukai 6 baitai); užkoduota kalba kešuojama, kol nepasikeičia jos dydis */
+  function goneOut() {
+    var out = {};
+    Object.keys(G).forEach(function (l) {
+      var s = G[l]; if (!s.size) return;
+      var c = encCache[l]; if (!c || c.n !== s.size) c = encCache[l] = { n: s.size, s: WTG.enc(s, s.size) };
+      out[l] = c.s;
+    });
+    return out;
+  }
   /* Wiktionary (ir lojbanų Wikipedia) skiria pirmą didžiąją ir mažąją raidę: „dumela“ ir „Dumela“ – du atskiri straipsniai.
      Kitur pirma raidė visada didžioji. */
   function caseSensitive(l) { return projOf(l) === "wiktionary" || l === "jbo"; }
@@ -826,15 +950,14 @@
   if (!S.caseFixed) S.caseFixed = {};
   function isGone(t, l) {
     l = l || S.lang;
-    var g = S.gone[l] || {}, k = norm(t, l), has = Object.prototype.hasOwnProperty;
-    var pk = parentKey(l);
-    return has.call(g, k) || (caseSensitive(l) && !S.caseFixed[l] && has.call(g, capital(k))) || (!!pk && has.call(S.gone[pk] || {}, k));
+    var k = norm(t, l), pk = parentKey(l);
+    return hasKey(l, k) || (caseSensitive(l) && !S.caseFixed[l] && hasKey(l, capital(k))) || (!!pk && hasKey(pk, k));
   }
   function markGone(t) {
-    if (caseSensitive(S.lang) && !S.gone[S.lang]) S.caseFixed[S.lang] = 1;       // senų raktų šioje svetainėje nėra
-    (S.gone[S.lang] || (S.gone[S.lang] = {}))[norm(t)] = 1;
+    if (caseSensitive(S.lang) && !S.gone[S.lang] && !(G[S.lang] && G[S.lang].size)) S.caseFixed[S.lang] = 1;       // senų raktų šioje svetainėje nėra
+    addKey(S.lang, norm(t));
     var pk = parentKey(S.lang);          // mėnesio straipsnis įskaitomas ir „Visiems mėnesiams“
-    if (pk) (S.gone[pk] || (S.gone[pk] = {}))[norm(t, pk)] = 1;
+    if (pk) addKey(pk, norm(t, pk));
   }
   /* seni didžiąja raide įrašyti raktai: jei toks puslapis yra mažąja raide, laikoma, kad sunaikintas jis (o didžiąja – jei yra – dar likęs) */
   function fixCase(l) {
@@ -842,7 +965,7 @@
     var keys = Object.keys(gone).filter(function (k) { return lower(k) !== k; }), at = 0, failures = 0;
     function later(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }).then(step); }
     function step() {
-      if (at >= keys.length) { S.caseFixed[l] = 1; save(); showStats(); return Promise.resolve(); }
+      if (at >= keys.length) { S.caseFixed[l] = 1; save(); showStats(); return migrateLang(l); }
       var part = keys.slice(at, at + 25), ask = [];                                 // po 25 poras: viena užklausa priima 50 pavadinimų
       part.forEach(function (k) { ask.push(k, lower(k)); });
       return getJson(apiUrl(l) + "&action=query&prop=info&titles=" + encodeURIComponent(ask.join("|"))).then(function (j) {
@@ -859,7 +982,7 @@
     if (!caseSensitive(l)) return;
     Object.keys(S.prog[l]).forEach(function (k) { var e = S.prog[l][k], key = norm(e.t, l); if (key !== k) { S.prog[l][key] = e; delete S.prog[l][k]; } });
   });
-  function goneCount() { return Object.keys(S.gone[S.lang] || {}).length; }
+  function goneCount() { return gCount(S.lang); }
   function lv(id) { return S.up[id] || 0; }
   function cost(u) { return Math.ceil(u.base * Math.pow(u.grow, lv(u.id))); }
   function perSec() { return 100 * lv("worker"); }       // vienas trintuko lygis – 100 gyvybių per sekundę
@@ -3076,7 +3199,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
      Wikimedia projektų dydis žinomas tik gavus visų svetainių lentelę (kitaip 0); Fandom – tik jau aplankytų wiki. */
   function totals(p) {
     var gone = 0, all = 0; p = p || projOf(S.lang);
-    Object.keys(S.gone).forEach(function (l) { if (projOf(l) === p && !parentKey(l)) gone += Object.keys(S.gone[l]).length; });       // mėnesiai jau įskaityti „Visuose mėnesiuose“
+    gLangs().forEach(function (l) { if (projOf(l) === p && !parentKey(l)) gone += gCount(l); });       // mėnesiai jau įskaityti „Visuose mėnesiuose“
     if (S.countsTs || project(p).own) langList(p).forEach(function (l) { if (!parentKey(l[0])) all += cnt(l[0]); });
     return { gone: gone, all: all, share: all ? Math.min(1, gone / all) : 0 };
   }
@@ -4180,7 +4303,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   function siteTitle(key) { return named(projOf(key)) ? siteName(key) : project(projOf(key)).name + " (" + siteName(key) + ")"; }
   /* kiek procentų tos kalbos Vikipedijos jau sunaikinta */
   function donePct(code) {
-    var g = Object.keys(S.gone[code] || {}).length, n = cnt(code), ap = isExact(code) ? "" : "≈";       // ≈ – kalba dar nesuskaičiuota tiksliai
+    var g = gCount(code), n = cnt(code), ap = isExact(code) ? "" : "≈";       // ≈ – kalba dar nesuskaičiuota tiksliai
     if (!g) return "0 %";
     if (!n) return g + " sunaikinta";
     var p = g / n * 100;
@@ -4211,7 +4334,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     stackexchange: "Kiekvienas klausimas su visais atsakymais – vienas straipsnis. Stack Exchange iš vieno interneto adreso leidžia apie 10 000 užklausų per parą (vienos užklausos užtenka 20 atsitiktinių klausimų)."
   };
   function langName(l) { var local = l[2].charAt(0).toUpperCase() + l[2].slice(1); return local + (l[1].toLowerCase() !== l[2].toLowerCase() ? " – " + l[1] : ""); }
-  function played(code) { return Object.keys(S.gone[code] || {}).length; }
+  function played(code) { return gCount(code); }
   /* kiek šios svetainės straipsnių pradėta (jie rodomi „Pradėti straipsniai“), įskaitant dabar trinamą, jei jis jau pradėtas */
   function startedN(code) {
     var all = S.prog[code] || {}, k = Object.keys(all).length;
@@ -4897,7 +5020,7 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
   var FILE_TYPES = [{ description: "Wiki trintuko progresas", accept: { "application/json": [".json"] } }];
   var fileHandle = null, fileState = "none", fileTime = 0, fileError = "", writing = false;
 
-  function saveText() { save(); return JSON.stringify({ game: "wikitrintukas", key: KEY, saved: Date.now(), data: S }); }
+  function saveText() { save(); return JSON.stringify({ game: "wikitrintukas", key: KEY, saved: Date.now(), data: S, gone: goneOut() }); }
   function parseSave(text) {
     var f = null;
     try { f = JSON.parse(text); } catch (e) {}
@@ -4951,7 +5074,10 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     frozen = true;
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { frozen = false; alert("Nepavyko įkelti: " + e.message); return false; }
     if (accepted) accepted();
-    (handle ? rememberFile(handle) : Promise.resolve()).then(function () { location.reload(); });
+    var goneIn = {};          // sunaikintų sąrašas keliauja kartu su progresu (senuose failuose jis yra pačiame progrese – perkeliamas paleidus)
+    try { Object.keys(f.gone || {}).forEach(function (l) { if (/^[a-z0-9:\/.-]+$/.test(l)) goneIn[l] = WTG.dec(f.gone[l]); }); } catch (e) { goneIn = {}; }
+    WTG.replaceAll(goneIn).catch(function (e) { alert("Nepavyko įrašyti sunaikintų straipsnių sąrašo: " + e.message); })
+      .then(function () { return handle ? rememberFile(handle) : null; }).then(function () { location.reload(); });
     return true;
   }
   function loadSaveFile() {
@@ -5531,6 +5657,8 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     else if (want) load(want); else if (last && !isGone(last)) load(last); else randomArticle();
   }
   if (!S.rand) (S.projLast || (S.projLast = {}))[projOf(S.lang)] = S.lang;
+  Object.keys(S.gone).reduce(function (q, l) { return q.then(function () { return migrateLang(l); }); }, Promise.resolve()).catch(function () {});          // senas sunaikintų sąrašas iš localStorage -> IndexedDB
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});          // kad naršyklė pati neištrintų duomenų pritrūkusi vietos
   buildProj();
   resume(decodeURIComponent((location.hash || "").slice(1)));
   /* pataisomi seni Wiktionary raktai; jei dabartinė svetainė dėl jų atrodė visa sunaikinta, imami likę straipsniai.
@@ -5540,7 +5668,8 @@ var EU_CODES = {"main":"tet00002 tet00003 tet00004 tet00011 tet00012 tet00013 te
     .reduce(function (queueFix, l) {
       return queueFix.then(function () { return fixCase(l); }).then(function () { if (l === S.lang && !current && !loading) randomArticle(); }).catch(function () {});
     }, Promise.resolve());
-})();
+}
+WTG.load().then(wtMain, function () { wtMain({}); });
 </script>
 </body>
 </html>
